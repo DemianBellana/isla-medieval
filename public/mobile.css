@@ -53,6 +53,9 @@ html.touch #hud #celestial-hud { scale: .7; transform-origin: top center }
 html.touch #hud #goldpill { left: auto; right: calc(8px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top)) }
 html.touch #m-fs-notice { display: none; position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(440px, calc(100vw - 32px)); padding: 10px 14px; border: 1px solid #c9ab71; border-radius: 6px; background: #120d08ed; color: #f0d9a8; font-size: 14px; text-align: center; z-index: 2100; pointer-events: none }
 html.touch #m-fs-notice.visible { display: block }
+html.touch #m-fs-exit { display: none; position: fixed; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); padding: 7px 12px; border: 1px solid #c9ab7188; border-radius: 999px; background: #120d0870; color: #f0d9a8; font-size: 13px; z-index: 2101; opacity: .78; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px) }
+html.touch.m-fullscreen #m-fs-exit { display: block }
+html.touch #m-fs-exit:active { opacity: 1 }
 
 /* inventario: columnas con altura real y desplazamiento en pantallas bajas */
 html.touch #diablo-inv { padding: 6px; align-items: stretch }

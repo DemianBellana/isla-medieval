@@ -8,6 +8,7 @@ Movimiento en shared/movement.js (ya acepta valores analógicos y el servidor lo
 - Modificado: public/js/main.js (todo condicionado a pantallas táctiles)
 - dist/ regenerado con `npm run build`
 - Al elegir un servidor, solicita pantalla completa y orientación horizontal cuando el navegador lo permite. El botón `⛶` permite alternarla durante el juego.
+- En pantalla completa aparece el botón semitransparente `Achicar` para salir.
 - Si el navegador no ofrece esas APIs (limitación habitual en algunos navegadores móviles), muestra un aviso y pide girar el dispositivo manualmente.
 
 ## Validación

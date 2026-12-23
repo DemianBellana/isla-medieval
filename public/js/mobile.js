@@ -155,8 +155,18 @@ export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
   fullscreenButton.title = 'Pantalla completa';
   fullscreenButton.setAttribute('aria-label', 'Activar pantalla completa');
   fullscreenButton.setAttribute('aria-pressed', 'false');
+  const shrinkButton = Object.assign(document.createElement('button'), {
+    type: 'button',
+    id: 'm-fs-exit',
+    textContent: 'Achicar',
+    title: 'Salir de pantalla completa',
+  });
+  shrinkButton.setAttribute('aria-label', 'Salir de pantalla completa');
+  shrinkButton.onclick = () => { void toggleFullscreen(); };
+  document.body.append(shrinkButton);
   document.addEventListener('fullscreenchange', () => {
     const active = Boolean(document.fullscreenElement);
+    document.documentElement.classList.toggle('m-fullscreen', active);
     fullscreenButton.textContent = active ? '⤢' : '⛶';
     fullscreenButton.title = active ? 'Salir de pantalla completa' : 'Pantalla completa';
     fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
