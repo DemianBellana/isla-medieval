@@ -1,0 +1,158 @@
+/* Catálogo global de parcelas clasificadas e indicador 3D de límites (Etapa P4) */
+#parcel-pill {
+  position: fixed;
+  bottom: 138px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: linear-gradient(180deg, rgba(28, 21, 14, 0.90), rgba(18, 13, 9, 0.92));
+  border: 1px solid rgba(198, 157, 88, 0.62);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52);
+  color: #efe2c8;
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: 12px;
+  z-index: 18;
+  pointer-events: auto;
+  max-width: calc(100vw - 24px);
+}
+
+#parcel-pill.hidden {
+  display: none !important;
+}
+
+.pp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.pp-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pp-btn {
+  background: rgba(62, 45, 28, 0.9);
+  border: 1px solid rgba(198, 157, 88, 0.55);
+  color: #f4e4bf;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pp-btn:hover {
+  border-color: #e6c278;
+  background: rgba(96, 68, 38, 0.95);
+}
+
+/* Catálogo de parcelas dentro de [J] */
+.pcl-cat-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid currentColor;
+  margin-right: 6px;
+}
+
+.pcl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0 8px;
+}
+
+.pcl-fbtn {
+  background: rgba(34, 25, 16, 0.85);
+  border: 1px solid rgba(198, 157, 88, 0.4);
+  color: #d6c5a3;
+  padding: 4px 9px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.pcl-fbtn.active {
+  background: rgba(132, 95, 38, 0.52);
+  border-color: #e6c278;
+  color: #fff3d4;
+  font-weight: 700;
+}
+
+.pcl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.pcl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(20, 15, 10, 0.76);
+  border: 1px solid rgba(198, 157, 88, 0.25);
+  font-size: 12px;
+}
+
+.pcl-row.selected {
+  border-color: #e6c278;
+  background: rgba(54, 40, 22, 0.82);
+}
+
+.pcl-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pcl-row-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.pcl-st-free { color: #6ae691; }
+.pcl-st-mine { color: #f4c856; }
+.pcl-st-sale { color: #ffad5c; }
+.pcl-st-owned { color: #eb7266; }
+
+@media (max-width: 680px) {
+  #parcel-pill {
+    bottom: 122px;
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  .pcl-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pcl-row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .pcl-fbtn {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+}

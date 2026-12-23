@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Isla Primitiva — El Comienzo del Mundo</title>
+<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" href="medieval.css?v=1">
+<link rel="stylesheet" href="crafting.css?v=54">
+<link rel="stylesheet" href="map.css?v=54">
+<link rel="stylesheet" href="npc-chat.css?v=54">
+<link rel="stylesheet" href="quests.css?v=55">
+<link rel="stylesheet" href="provenance.css?v=55">
+<link rel="stylesheet" href="parcels.css?v=55">
+<link rel="stylesheet" href="celestial-clock.css?v=55">
+<link rel="stylesheet" href="start-screen.css?v=55">
+<link rel="stylesheet" href="reino.css?v=3">
+<script>try{if(localStorage.getItem("estilo")!=="ps1")document.documentElement.classList.add("hd")}catch{document.documentElement.classList.add("hd")}</script>
+<script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="menu" class="screen cover-screen">
+  <div class="cover-bg" aria-hidden="true">
+    <div class="cover-bg-blur"></div>
+    <img class="cover-img" src="/assets/images/isla-primitiva-cover.jpg" alt="Isla Primitiva: El Comienzo del Mundo">
+  </div>
+  <div class="cover-vignette" aria-hidden="true"></div>
+  <h1>ISLA PRIMITIVA</h1>
+  <p class="sub">El Comienzo del Mundo</p>
+  <div id="start-home">
+    <div class="start-actions">
+      <button id="btn-play" type="button" class="start-btn primary">Jugar</button>
+      <button id="btn-start-cfg" type="button" class="start-btn">Configuración</button>
+      <button id="btn-exit" type="button" class="start-btn danger hidden">Salir</button>
+    </div>
+    <div class="start-meta-row">
+      <button id="btn-start-sound" type="button">🎵 Música medieval activa</button>
+    </div>
+  </div>
+  <div id="start-cfg" class="box hidden"></div>
+  <form id="auth" class="box hidden">
+    <input id="user" placeholder="Usuario" maxlength="16" autocomplete="username" required>
+    <input id="pass" type="password" placeholder="Contraseña (8 o más)" autocomplete="current-password" required>
+    <button value="login">Entrar</button><button value="register">Registrarme</button>
+    <button id="btn-auth-back" type="button" class="start-back-link">Volver a la portada</button>
+  </form>
+  <div id="chars" class="box hidden">
+    <h2>Tus personajes</h2><div id="charList"></div>
+    <h2>Crear personaje</h2>
+    <form id="create">
+      <div id="sexpick"><button type="button" data-sex="0" class="on"><canvas width="120" height="190"></canvas>Hombre</button><button type="button" data-sex="1"><canvas width="120" height="190"></canvas>Mujer</button></div>
+      <input id="cname" placeholder="Nombre" maxlength="16" required>
+      <label>Ropa <input id="ccolor" type="color" value="#b5533c"></label>
+      <select id="cprof"></select>
+      <button>Crear</button>
+    </form>
+    <button id="logout">Cerrar sesión</button>
+  </div>
+  <div id="servers" class="box hidden"><h2>Servidores</h2><div id="serverList"></div><button id="back">Volver</button></div>
+  <div id="connecting" class="box hidden">Conectando…</div>
+  <p id="msg"></p>
+</div>
+
+<div id="hud" class="hidden">
+  <!-- Esquina superior izquierda: Vida, Energía, Supervivencia y Efectos de alimentación -->
+  <div id="vitals">
+    <div id="bars"></div>
+    <div id="buffs"></div>
+  </div>
+  <!-- Rastreador discreto de misión opcional activa -->
+  <div id="quest-tracker" class="hidden"></div>
+
+  <!-- Esquina superior derecha: info y minimapa -->
+  <div id="info"></div>
+  <div id="goldpill" title="Clic para abrir Economía, Servicios y Libro de cuentas"></div>
+  <div id="goldtoast"></div>
+  <canvas id="minimap" width="340" height="340" title="Mapa [M]"></canvas>
+
+  <!-- Centro superior: identificador de animal o estructura al apuntar / acercarse -->
+  <div id="targetbar" class="hidden">
+    <div id="targethead"><span id="targetname"></span><span id="targetstate"></span></div>
+    <div class="bar target-hp"><i id="targetfill"></i><span id="targethp"></span></div>
+    <div id="targetsub"></div>
+  </div>
+
+  <!-- Banner de subida de nivel -->
+  <div id="lvlup" class="hidden"></div>
+
+  <div id="cross">+</div>
+  <div id="prompt"></div>
+  <div id="parcel-pill" class="hidden"></div>
+  <div id="notes"></div>
+  <div id="labels"></div>
+
+  <!-- Panel de pesca con red -->
+  <div id="netbar" class="hidden">
+    <div class="nb-zone"></div>
+    <div class="nb-phase"></div>
+    <div class="nb-fill"><i></i></div>
+    <div class="nb-info"></div>
+  </div>
+  <!-- Minijuego de pesca estilo Albion Online -->
+  <div id="fishbar" class="hidden">
+    <div class="fish-head"><img id="fishicon" alt="Pesca"><div><div id="fishtitle"></div><div id="fishsub"></div></div></div>
+    <div id="fishtrack" class="hidden">
+      <div class="fish-zone-red left"></div>
+      <div class="fish-zone-green"></div>
+      <div class="fish-zone-red right"></div>
+      <div id="fishmarker"></div>
+    </div>
+    <div id="fishprogwrap" class="hidden"><i id="fishprog"></i><span>Captura</span></div>
+  </div>
+
+  <!-- Parte inferior central: barra de vehículo, objetivo de crafting, barra rápida (1-8) y Nivel/XP -->
+  <div id="bottomhud">
+    <div id="vehbar" class="hidden"></div>
+    <div id="crafttrack" class="hidden"></div>
+    <div id="hotbar"></div>
+    <div id="xpbar">
+      <div id="xplvl">NIVEL 1</div>
+      <div id="xptrack"><i id="xpfill"></i><span id="xptext">0 / 100 XP</span></div>
+      <div id="xpfloat"></div>
+    </div>
+  </div>
+
+  <div id="chatbox"><div id="log"></div><form id="chatform"><input id="chatin" maxlength="200" placeholder="Enter para chatear · /w nombre mensaje" autocomplete="off"></form></div>
+  <div id="menubar"></div>
+  <div id="hurt"></div>
+  <div id="panel" class="box hidden"></div>
+  <div id="prov-modal" class="hidden"></div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="dead" class="screen hidden"><h1>MORISTE</h1><p id="cause"></p><p>Tus cosas quedaron en una bolsa donde caíste.</p><button id="respawn">Reaparecer</button></div>
+</div>
+<script type="module" src="js/main.js?v=55"></script>
+</body>
+</html>

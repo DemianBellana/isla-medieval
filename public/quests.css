@@ -1,0 +1,262 @@
+/* Discrete Medieval Quest Tracker & Mission Board — Isla Primitiva */
+#quest-tracker {
+  position: fixed;
+  top: 124px;
+  left: 14px;
+  width: 268px;
+  max-width: calc(100vw - 28px);
+  background: linear-gradient(180deg, rgba(28, 21, 14, 0.90), rgba(18, 13, 9, 0.92));
+  border: 1px solid rgba(184, 146, 86, 0.62);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 224, 160, 0.08);
+  color: #e8dcc4;
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  padding: 8px 10px;
+  z-index: 16;
+  pointer-events: auto;
+  user-select: none;
+  transition: opacity 0.2s ease;
+}
+
+#quest-tracker.hidden {
+  display: none !important;
+}
+
+#quest-tracker.collapsed .qt-body {
+  display: none;
+}
+
+.qt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid rgba(184, 146, 86, 0.30);
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+}
+
+#quest-tracker.collapsed .qt-head {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+.qt-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.qt-kicker {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d6b26e;
+  line-height: 1.1;
+}
+
+.qt-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f6ead0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qt-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.qt-btn {
+  background: rgba(62, 45, 28, 0.85);
+  border: 1px solid rgba(184, 146, 86, 0.55);
+  color: #f0dfb8;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.qt-btn:hover {
+  background: rgba(92, 66, 38, 0.95);
+  border-color: #e2be76;
+}
+
+.qt-objs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qt-obj {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.25;
+  color: #e4d8be;
+}
+
+.qt-obj.done {
+  color: #9ec874;
+  text-decoration: line-through;
+  opacity: 0.82;
+}
+
+.qt-obj-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2be76;
+  flex-shrink: 0;
+}
+
+.qt-obj.done .qt-obj-count {
+  color: #9ec874;
+}
+
+.qt-foot {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(184, 146, 86, 0.22);
+  font-size: 10.5px;
+  color: #b8aa8c;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Mission Board inside panel */
+.qb-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(34, 25, 16, 0.72);
+  border: 1px solid rgba(184, 146, 86, 0.45);
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+.qb-progress-bar {
+  width: 100%;
+  height: 7px;
+  background: rgba(15, 10, 6, 0.85);
+  border: 1px solid rgba(184, 146, 86, 0.4);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.qb-progress-bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #b68a3e, #e8c675);
+}
+
+.qb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qb-card {
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(160, 130, 82, 0.35);
+  background: rgba(24, 18, 12, 0.74);
+}
+
+.qb-card.active {
+  border-color: #e2be76;
+  background: rgba(46, 34, 20, 0.85);
+}
+
+.qb-card.done {
+  border-color: rgba(126, 178, 88, 0.55);
+  opacity: 0.88;
+}
+
+.qb-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.qb-badge {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid rgba(184, 146, 86, 0.45);
+  color: #cbbba0;
+}
+
+.qb-card.active .qb-badge {
+  border-color: #e2be76;
+  color: #f6d98c;
+  background: rgba(120, 86, 30, 0.35);
+}
+
+.qb-card.done .qb-badge {
+  border-color: rgba(132, 194, 92, 0.6);
+  color: #a9db7e;
+  background: rgba(60, 96, 40, 0.35);
+}
+
+.qb-desc {
+  margin: 0 0 6px 0;
+  font-size: 12px;
+  color: #d0c3a8;
+}
+
+.qb-objs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 5px;
+}
+
+.qb-obj-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #e6dac2;
+}
+
+.qb-obj-row.done {
+  color: #9ec874;
+  text-decoration: line-through;
+}
+
+.qb-reward {
+  font-size: 11px;
+  color: #d6b26e;
+}
+
+@media (max-width: 760px) {
+  #quest-tracker {
+    top: 108px;
+    left: 8px;
+    width: 215px;
+    padding: 6px 8px;
+  }
+  .qt-title { font-size: 12px; }
+  .qt-obj { font-size: 11px; }
+}

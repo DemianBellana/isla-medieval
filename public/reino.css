@@ -1,0 +1,29 @@
+/* Solo Terreno y Economía (#panel.reino): mismo lenguaje visual que Fabricación */
+#panel.reino{--gold:#f0b64a;--ink:#eaddc0;width:min(940px,96vw);max-width:96vw;max-height:92vh;top:50%;box-sizing:border-box;padding:14px;color:var(--ink);font-family:"Palatino Linotype","Book Antiqua",Palatino,serif;font-size:15px;z-index:40;
+background:repeating-linear-gradient(90deg,#0000 0 70px,#0006 70px 72px),repeating-linear-gradient(2deg,#3b2717ee 0 5px,#342213ee 5px 9px,#402b19ee 9px 12px);border:6px ridge #8a7a60;border-radius:8px;box-shadow:0 0 0 2px #1a120a,0 20px 60px #000c,inset 0 0 60px #000a}
+.reino>button:first-child{position:absolute;right:12px;top:10px}
+.reino>h2{text-align:center;margin:0 0 10px;padding:0 80px 10px;color:var(--gold);font-size:26px;text-shadow:0 2px 0 #000;border-bottom:1px solid #8a7a6088}
+.reino button{min-height:40px;padding:7px 14px;font-family:inherit;color:var(--ink);background:#24170d;border:2px ridge #7d6a4c;border-radius:3px;cursor:pointer;transition:filter .15s}
+.reino button:hover:not(:disabled){filter:brightness(1.35)}
+.reino button:active:not(:disabled){transform:translateY(1px)}
+.reino button:focus-visible{outline:2px solid var(--gold)}
+.reino button:disabled{opacity:.45;cursor:not-allowed}
+.reino .r-cols{display:grid;grid-template-columns:320px minmax(0,1fr);gap:10px;align-items:start}
+.reino .r-box{background:#0e0905c4;border:3px ridge #6e5d42;padding:10px}
+.reino .r-box h2{margin:0 0 8px;font-size:18px;color:var(--gold);border-bottom:1px solid #6e5d42;padding-bottom:5px}
+.reino .r-box h2~h2{margin-top:16px}
+.reino .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.reino .stat{text-align:center;padding:8px 4px;background:#24170d;border:2px ridge #6e5d42;border-radius:3px}
+.reino .stat:last-child:nth-child(odd){grid-column:1/-1}
+.reino .stat small{display:block;margin:0;font-size:12px;color:#c9b991}
+.reino .stat b{font-size:16px}
+.reino .stat img{width:30px;height:30px;vertical-align:middle;margin-right:6px}
+.reino .stat.money b{font-size:22px;color:var(--gold);vertical-align:middle}
+.reino .buy{width:100%;font-size:19px;color:#fff6da;background:linear-gradient(#c9821f,#8a520f);border-color:var(--gold);box-shadow:0 0 10px #f0a02888}
+.reino .row{flex-wrap:wrap;gap:8px;margin:0 0 6px;padding:8px 10px;background:#24170d;border:2px ridge #6e5d42}
+.reino .row:hover{border-color:var(--gold)}
+.reino .row small{color:#c9b991}
+.reino .ledger-list{background:#1c120a;border:2px ridge #6e5d42;padding:4px 10px}
+.reino .ledger-row{border-color:#6e5d4266}
+.reino input,.reino select{min-height:36px;max-width:100%}
+@media(max-width:760px){.reino .r-cols{grid-template-columns:minmax(0,1fr)}#panel.reino{padding:10px}.reino>h2{font-size:19px;text-align:left;padding-left:0}}

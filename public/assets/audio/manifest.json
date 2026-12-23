@@ -1,0 +1,252 @@
+{
+  "music": [
+    "music/medieval_exploration.wav",
+    "music/medieval_forest.wav",
+    "music/medieval_night.wav",
+    "music/medieval_combat.wav",
+    "music/medieval_mountain.wav",
+    "music/medieval_church.wav"
+  ],
+  "musicByMood": {
+    "exploration": [
+      "music/medieval_exploration.wav",
+      "music/medieval_forest.wav"
+    ],
+    "forest": [
+      "music/medieval_forest.wav",
+      "music/medieval_exploration.wav"
+    ],
+    "night": [
+      "music/medieval_night.wav"
+    ],
+    "combat": [
+      "music/medieval_combat.wav"
+    ],
+    "mountain": [
+      "music/medieval_mountain.wav",
+      "music/medieval_forest.wav"
+    ],
+    "church": [
+      "music/medieval_church.wav"
+    ]
+  },
+  "ambient": {},
+  "sfx": {
+    "ambient_bird": [
+      "ambient/bird_1.wav",
+      "ambient/bird_2.wav"
+    ],
+    "ambient_thunder": [
+      "ambient/thunder_1.wav",
+      "ambient/thunder_2.wav"
+    ],
+    "sword_draw": [
+      "weapons/sword_draw.wav"
+    ],
+    "sword_sheathe": [
+      "weapons/sword_sheathe.wav"
+    ],
+    "sword_swing": [
+      "weapons/sword_swing_1.wav",
+      "weapons/sword_swing_2.wav"
+    ],
+    "axe_swing": [
+      "weapons/axe_swing.wav"
+    ],
+    "spear_thrust": [
+      "weapons/spear_thrust.wav"
+    ],
+    "hammer_swing": [
+      "weapons/hammer_swing.wav"
+    ],
+    "knife_slash": [
+      "weapons/knife_slash.wav"
+    ],
+    "punch_whoosh": [
+      "weapons/punch_whoosh.wav"
+    ],
+    "bow_draw": [
+      "weapons/bow_release.wav"
+    ],
+    "shield_equip": [
+      "weapons/shield_equip.wav"
+    ],
+    "hit_sword_clash": [
+      "combat/sword_clash_1.wav",
+      "combat/sword_clash_2.wav"
+    ],
+    "hit_armor": [
+      "combat/hit_armor.wav"
+    ],
+    "hit_shield_metal": [
+      "combat/shield_metal.wav"
+    ],
+    "hit_shield_wood": [
+      "combat/shield_wood.wav"
+    ],
+    "hit_wood": [
+      "combat/hit_wood.wav"
+    ],
+    "hit_stone": [
+      "combat/hit_stone.wav"
+    ],
+    "hit_flesh": [
+      "combat/hit_flesh.wav"
+    ],
+    "mine_rock": [
+      "tools/mine_rock_1.wav",
+      "tools/mine_rock_2.wav"
+    ],
+    "mine_ore": [
+      "tools/mine_ore_1.wav",
+      "tools/mine_ore_2.wav"
+    ],
+    "chop_wood": [
+      "tools/chop_wood_1.wav",
+      "tools/chop_wood_2.wav"
+    ],
+    "build_madera": [
+      "tools/build_wood.wav"
+    ],
+    "build_piedra": [
+      "tools/build_stone.wav"
+    ],
+    "build_hierro": [
+      "tools/build_stone.wav"
+    ],
+    "craft_wood": [
+      "tools/craft_wood.wav"
+    ],
+    "craft_forge": [
+      "tools/anvil_forge.wav"
+    ],
+    "craft_anvil": [
+      "tools/anvil_forge.wav"
+    ],
+    "craft_smelt": [
+      "tools/furnace_smelt.wav"
+    ],
+    "farm_plant": [
+      "tools/farm_till.wav"
+    ],
+    "farm_water": [
+      "tools/farm_water.wav"
+    ],
+    "farm_harvest": [
+      "tools/farm_harvest.wav"
+    ],
+    "fish_cast": [
+      "tools/fish_cast.wav"
+    ],
+    "fish_bite": [
+      "tools/fish_bite.wav"
+    ],
+    "fish_reel": [
+      "tools/fish_reel.wav"
+    ],
+    "fish_catch": [
+      "tools/fish_catch.wav"
+    ],
+    "chest_open": [
+      "tools/chest_open.wav"
+    ],
+    "door_open": [
+      "tools/door_open.wav"
+    ],
+    "step_pasto": [
+      "footsteps/step_grass_1.wav",
+      "footsteps/step_grass_2.wav"
+    ],
+    "step_tierra": [
+      "footsteps/step_dirt_1.wav",
+      "footsteps/step_dirt_2.wav"
+    ],
+    "step_piedra": [
+      "footsteps/step_stone_1.wav",
+      "footsteps/step_stone_2.wav"
+    ],
+    "step_madera": [
+      "footsteps/step_wood_1.wav",
+      "footsteps/step_wood_2.wav"
+    ],
+    "step_nieve": [
+      "footsteps/step_snow_1.wav",
+      "footsteps/step_snow_2.wav"
+    ],
+    "step_agua": [
+      "footsteps/step_water_1.wav"
+    ],
+    "jump": [
+      "characters/jump.wav"
+    ],
+    "eat": [
+      "characters/eat.wav"
+    ],
+    "drink": [
+      "characters/drink.wav"
+    ],
+    "hurt": [
+      "characters/hurt.wav"
+    ],
+    "death": [
+      "characters/death.wav"
+    ],
+    "equip_metal": [
+      "characters/equip_armor_metal.wav"
+    ],
+    "equip_cloth": [
+      "characters/equip_cloth.wav"
+    ],
+    "animal_vaca": [
+      "animals/cow.wav"
+    ],
+    "animal_caballo": [
+      "animals/horse.wav"
+    ],
+    "animal_gallina": [
+      "animals/chicken.wav"
+    ],
+    "animal_oveja": [
+      "animals/sheep.wav"
+    ],
+    "animal_cabra": [
+      "animals/goat.wav"
+    ],
+    "animal_cerdo": [
+      "animals/pig.wav"
+    ],
+    "animal_jabali": [
+      "animals/boar.wav"
+    ],
+    "animal_lobo": [
+      "animals/wolf.wav"
+    ],
+    "animal_lobo_hurt": [
+      "animals/wolf_alert.wav"
+    ],
+    "animal_oso": [
+      "animals/bear.wav"
+    ],
+    "animal_ciervo": [
+      "animals/deer.wav"
+    ],
+    "animal_conejo": [
+      "animals/rabbit.wav"
+    ],
+    "animal_perro": [
+      "animals/dog.wav"
+    ],
+    "ui_gold": [
+      "ui/gold_coin.wav"
+    ],
+    "ui_levelup": [
+      "ui/level_up.wav"
+    ],
+    "church_bell": [
+      "ambient/church_bell.wav"
+    ],
+    "church_interior": [
+      "ambient/church_interior.wav"
+    ]
+  }
+}

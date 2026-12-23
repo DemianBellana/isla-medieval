@@ -1,0 +1,41 @@
+# Dependencias
+node_modules/
+desktop/node_modules/
+
+# Compilaciones y salidas generadas
+dist/
+desktop/dist/
+
+# Secretos y configuración local (NUNCA subir a GitHub)
+.env
+.env.*
+!.env.example
+
+# Bases de datos SQLite locales y datos privados de jugadores
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Backups, empaquetados y temporales
+backup*/
+backups/
+*.zip
+*.rar
+*.7z
+*.tar.gz
+*.log
+npm-debug.log*
+scratch/
+tmp/
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

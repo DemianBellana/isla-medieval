@@ -1,0 +1,290 @@
+/* Historia del Objeto (Procedencia P1) y Pestaña Vender en Tiendas NPC (Etapa P3) */
+#prov-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 7, 4, 0.72);
+  backdrop-filter: blur(2px);
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+
+#prov-modal.hidden {
+  display: none !important;
+}
+
+.prov-card {
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(82vh, 680px);
+  overflow-y: auto;
+  background: linear-gradient(180deg, #251c13, #19120b);
+  border: 1px solid #c69d58;
+  border-radius: 8px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.78), inset 0 0 0 1px rgba(255, 224, 160, 0.08);
+  color: #ebdfc7;
+  padding: 14px 16px;
+}
+
+.prov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid rgba(198, 157, 88, 0.35);
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+
+.prov-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.prov-head-left img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  background: rgba(15, 10, 6, 0.8);
+  border: 1px solid rgba(198, 157, 88, 0.55);
+  border-radius: 5px;
+  padding: 3px;
+}
+
+.prov-title {
+  margin: 0;
+  font-size: 16px;
+  color: #f6e4bc;
+}
+
+.prov-sub {
+  font-size: 11.5px;
+  color: #bca988;
+}
+
+.prov-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.prov-tab {
+  background: rgba(45, 34, 22, 0.9);
+  border: 1px solid rgba(198, 157, 88, 0.45);
+  color: #d9c8a4;
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.prov-tab.on {
+  background: rgba(128, 92, 36, 0.45);
+  border-color: #e6c278;
+  color: #fff2d2;
+}
+
+.prov-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  background: rgba(16, 11, 7, 0.65);
+  border: 1px solid rgba(198, 157, 88, 0.25);
+  border-radius: 6px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+}
+
+.prov-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.prov-kv span {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #b49f7b;
+}
+
+.prov-kv b {
+  color: #f4e6c8;
+  font-weight: 700;
+}
+
+.prov-sec-title {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #dbb772;
+  border-bottom: 1px solid rgba(198, 157, 88, 0.24);
+  padding-bottom: 3px;
+  margin: 10px 0 6px;
+}
+
+.prov-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.prov-pill {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(94, 68, 34, 0.36);
+  border: 1px solid rgba(198, 157, 88, 0.45);
+  color: #f1dca8;
+}
+
+.prov-mat-list,
+.prov-ev-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.prov-mat-item {
+  background: rgba(20, 15, 10, 0.72);
+  border-left: 2px solid #c69d58;
+  padding: 5px 8px;
+  font-size: 12px;
+  border-radius: 0 4px 4px 0;
+}
+
+.prov-mat-parents {
+  margin-top: 3px;
+  padding-left: 10px;
+  font-size: 11.5px;
+  color: #c2b294;
+}
+
+.prov-ev-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  padding: 5px 8px;
+  background: rgba(18, 13, 8, 0.7);
+  border: 1px solid rgba(198, 157, 88, 0.18);
+  border-radius: 4px;
+}
+
+.prov-ev-meta {
+  font-size: 11px;
+  color: #d8b874;
+  white-space: nowrap;
+}
+
+/* NPC Shop Tabs & Sell View */
+.npc-shop-meta-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.npc-shop-treasury {
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  background: rgba(44, 33, 20, 0.85);
+  border: 1px solid rgba(198, 157, 88, 0.45);
+  color: #e4cfa0;
+}
+
+.npc-shop-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 8px;
+  border-bottom: 1px solid rgba(198, 157, 88, 0.3);
+  padding-bottom: 7px;
+}
+
+.npc-tab-btn {
+  background: rgba(34, 25, 16, 0.85);
+  border: 1px solid rgba(198, 157, 88, 0.4);
+  color: #d6c5a3;
+  padding: 6px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12.5px;
+}
+
+.npc-tab-btn.active {
+  background: linear-gradient(180deg, rgba(132, 95, 38, 0.55), rgba(88, 62, 24, 0.65));
+  border-color: #e6c278;
+  color: #fff3d4;
+  font-weight: 700;
+}
+
+.npc-shortage-banner {
+  background: rgba(112, 54, 24, 0.28);
+  border: 1px solid rgba(226, 154, 78, 0.55);
+  border-radius: 5px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #f3d2a2;
+}
+
+.npc-badge-urgent {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: 3px;
+  background: rgba(176, 84, 32, 0.35);
+  border: 1px solid rgba(236, 164, 88, 0.65);
+  color: #ffd59a;
+}
+
+.npc-badge-scarce {
+  display: inline-block;
+  margin-left: 5px;
+  font-size: 10px;
+  color: #e6b872;
+}
+
+.npc-hist-btn {
+  padding: 4px 7px !important;
+  font-size: 11px !important;
+  opacity: 0.92;
+}
+
+.di-prov-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: rgba(24, 18, 12, 0.85);
+  border: 1px solid rgba(198, 157, 88, 0.4);
+  border-radius: 5px;
+  font-size: 12px;
+  color: #e4d4b4;
+}
+
+.di-cell.selected {
+  outline: 2px solid #f0c973;
+  outline-offset: -2px;
+}
+
+@media (max-width: 600px) {
+  .prov-grid { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,39 @@
+/* Tema medieval: solo visual. Para revertir, quitar el <link> en index.html */
+@import url('https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&display=swap');
+:root{--cuero:linear-gradient(180deg,#2a2016ee,#16110cee);--bronce:#8a7248;--oro:#e0bd70;--tinta:#eadfc4}
+body,input,select,button{font-family:Alegreya,Georgia,serif;color:var(--tinta)}
+#hud .box,#bars,#info,#xpbar,#targetbar,#tooltip,#log,#diablo-inv .di-frame{background:var(--cuero);border:1px solid var(--bronce);border-radius:3px;box-shadow:inset 0 0 0 3px #3c2a18cc,0 8px 24px #0008}
+h2{color:var(--oro);border-color:var(--bronce)}
+button,#menubar button{background:linear-gradient(#4a3420,#2c1f13);border:1px solid var(--bronce);border-radius:3px;transition:border-color .15s,filter .15s}
+button:hover{border-color:var(--oro);filter:brightness(1.2)}
+input,select{background:#0c0a07;border:1px solid var(--bronce)}
+.hslot,.di-eslot,.di-cell,.buff-slot{border-color:var(--bronce);border-radius:3px}
+
+/* Retrato del héroe */
+#hero{gap:8px;z-index:20}
+#heroside{display:flex;flex-direction:column;gap:5px}
+#face{position:relative;width:142px;border:3px solid var(--bronce);border-radius:70px 70px 6px 6px;box-shadow:inset 0 0 0 2px #3c2a18,0 0 0 2px #1a120b,0 8px 24px #000a;font:700 15px Alegreya,serif}
+#face canvas{width:134px;height:155px;margin:auto}
+#face b{position:absolute;right:-7px;bottom:16px;width:32px;height:32px;line-height:29px;border-radius:50%;background:#1a120b;border:2px solid var(--oro);color:var(--oro)}
+#face.alert{border-color:#d1462f;animation:alerta 1s infinite alternate}
+#face.hit{animation:golpe .35s}
+#face.changed{animation:cambio .6s}
+@keyframes alerta{to{filter:drop-shadow(0 0 8px #d1462f)}}
+@keyframes golpe{25%{transform:translateX(-5px);filter:brightness(1.8) sepia(1) hue-rotate(-40deg)}60%{transform:translateX(4px)}}
+@keyframes cambio{40%{transform:scale(1.05);filter:drop-shadow(0 0 10px #e0bd70)}}
+
+/* Chat encima del retrato */
+#chatbox{bottom:235px}
+#log{max-height:120px}
+
+#minimap{top:140px;border-radius:50%;border-color:var(--bronce)}
+#prompt:not(:empty),#notes>*{background:var(--cuero);border:1px solid var(--bronce);border-radius:3px;padding:6px 12px}
+#notes{left:auto;right:12px;top:auto;bottom:110px;transform:none;text-align:right;display:flex;flex-direction:column;gap:5px}
+#notes>*,#panel{animation:abrir .15s ease-out}
+#diablo-inv{animation:aparecer .15s ease-out}
+@keyframes abrir{from{opacity:0;translate:0 8px}}
+@keyframes aparecer{from{opacity:0}}
+
+@media(max-width:1500px){#hero{transform:scale(.85);transform-origin:left bottom}#bottomhud{left:calc(50% + 70px)}#chatbox{bottom:205px}}
+@media(max-width:1100px){#hero{bottom:105px;transform:scale(.72)}#bottomhud{left:50%}#chatbox{bottom:280px;max-width:32vw}#log{max-height:80px}}
+@media(prefers-reduced-motion:reduce){#face,#face.alert,#face.hit,#face.changed,#notes>*,#panel,#diablo-inv .di-frame{animation:none}}

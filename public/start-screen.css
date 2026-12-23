@@ -1,0 +1,267 @@
+/* Pantalla inicial cinematográfica — Isla Primitiva: El Comienzo del Mundo */
+#menu.cover-screen{
+  position:fixed;
+  inset:0;
+  z-index:20;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-end;
+  padding:24px 20px clamp(26px, 5.5vh, 56px);
+  gap:10px;
+  overflow-y:auto;
+  overflow-x:hidden;
+  background:#0d0a07;
+  opacity:1;
+  transition:opacity .42s ease;
+}
+#menu.cover-screen.menu-leaving{
+  opacity:0;
+  pointer-events:none;
+}
+
+/* Capa de portada: conserva proporciones y nunca recorta ni tapa el título */
+.cover-bg{
+  position:fixed;
+  inset:0;
+  z-index:-2;
+  overflow:hidden;
+  background:#0d0a07;
+  pointer-events:none;
+}
+.cover-bg-blur{
+  position:absolute;
+  inset:0;
+  background:radial-gradient(ellipse at 50% 30%, #2b2116 0%, #110d09 75%, #090705 100%);
+}
+.cover-img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 14%;
+  display:block;
+  animation:coverReveal 1.15s cubic-bezier(.22,.61,.36,1) both;
+}
+/* En pantallas muy estrechas o verticales (< 1.1), mostrar la portada completa sin recortar el título */
+@media (max-aspect-ratio: 11/10){
+  .cover-img{
+    object-fit:contain;
+    object-position:center 16%;
+  }
+}
+/* En pantallas ultra-anchas (21:9+), priorizar el borde superior para no cortar la brújula ni el título */
+@media (min-aspect-ratio: 21/10){
+  .cover-img{
+    object-position:center 8%;
+  }
+}
+.cover-vignette{
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 35%, transparent 56%, rgba(8,6,4,.42) 100%),
+    linear-gradient(180deg, rgba(10,8,6,.06) 0%, transparent 42%, rgba(12,9,6,.36) 72%, rgba(10,7,5,.86) 100%);
+}
+/* Oscurecimiento sutil adicional solo cuando se abre login, personajes o configuración */
+#menu.cover-screen.cover-dim .cover-vignette{
+  background:
+    radial-gradient(ellipse at 50% 24%, rgba(12,9,6,.18) 0%, rgba(8,6,4,.62) 100%),
+    linear-gradient(180deg, rgba(10,8,6,.18) 0%, rgba(10,8,6,.38) 46%, rgba(10,7,5,.90) 100%);
+}
+
+@keyframes coverReveal{
+  from{opacity:0;transform:scale(1.04)}
+  to{opacity:1;transform:scale(1)}
+}
+@keyframes startRise{
+  from{opacity:0;transform:translateY(14px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+/* El título de texto queda solo para accesibilidad: la portada ya contiene el título oficial */
+#menu.cover-screen > h1,
+#menu.cover-screen > p.sub{
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  white-space:nowrap;
+  border:0;
+}
+
+/* Botonera principal cinematográfica en la franja inferior */
+#start-home{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+  width:min(680px, 94vw);
+  animation:startRise .75s .25s ease-out both;
+}
+.start-actions{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+}
+.start-btn{
+  position:relative;
+  min-width:176px;
+  padding:13px 28px;
+  font-size:17px;
+  font-weight:700;
+  letter-spacing:2.2px;
+  text-transform:uppercase;
+  color:#f5e7c4;
+  background:linear-gradient(180deg,#3b2919ee,#1e140cf2);
+  border:2px solid #9c7d48;
+  border-radius:4px;
+  box-shadow:inset 0 1px 0 #f4d68c55, inset 0 0 0 2px #2a1c10, 0 8px 26px rgba(0,0,0,.78);
+  text-shadow:0 2px 4px #000;
+  cursor:pointer;
+  transition:transform .16s ease, border-color .16s ease, filter .16s ease, box-shadow .16s ease;
+}
+.start-btn:hover{
+  transform:translateY(-2px);
+  border-color:#f0cb75;
+  filter:brightness(1.16);
+  box-shadow:inset 0 1px 0 #ffe9a877, inset 0 0 0 2px #3c2916, 0 12px 30px rgba(0,0,0,.85), 0 0 18px rgba(224,189,112,.28);
+}
+.start-btn:active{
+  transform:translateY(0);
+}
+.start-btn.primary{
+  min-width:224px;
+  padding:15px 38px;
+  font-size:20px;
+  letter-spacing:3px;
+  color:#fff6dc;
+  background:linear-gradient(180deg,#8c5922f2,#4e2e10f5);
+  border:2px solid #e6be67;
+  box-shadow:inset 0 1px 0 #ffebb088, inset 0 0 0 2px #36200b, 0 10px 30px rgba(0,0,0,.85), 0 0 24px rgba(230,190,103,.32);
+}
+.start-btn.primary:hover{
+  border-color:#ffe394;
+  box-shadow:inset 0 1px 0 #fff2c2aa, inset 0 0 0 2px #4c2d10, 0 14px 36px rgba(0,0,0,.9), 0 0 32px rgba(240,203,117,.48);
+}
+.start-btn.danger{
+  min-width:146px;
+  background:linear-gradient(180deg,#47211ae8,#26110df2);
+  border-color:#9e5948;
+  color:#f2d2c8;
+}
+.start-btn.danger:hover{
+  border-color:#e08670;
+}
+
+.start-meta-row{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  flex-wrap:wrap;
+  font-size:12px;
+  color:#d8c8a2;
+  text-shadow:0 1px 4px #000;
+}
+#btn-start-sound{
+  padding:4px 12px;
+  font-size:12px;
+  letter-spacing:.4px;
+  color:#e8d8b0;
+  background:rgba(20,15,10,.78);
+  border:1px solid #8a7248aa;
+  border-radius:999px;
+}
+#btn-start-sound:hover{
+  border-color:#e0bd70;
+  background:rgba(38,28,18,.9);
+}
+
+/* Integración estética de los paneles existentes (#auth, #chars, #servers, #connecting, #start-cfg) */
+#menu.cover-screen .box{
+  background:linear-gradient(180deg,#251b13f2,#140f0bf7);
+  border:2px solid #9c7d48;
+  border-radius:5px;
+  box-shadow:inset 0 0 0 2px #3a2a18cc, 0 14px 40px rgba(0,0,0,.85);
+  width:min(420px, 92vw);
+  min-width:min(320px, 92vw);
+  animation:startRise .24s ease-out both;
+}
+#menu.cover-screen #chars.box{
+  width:min(460px, 94vw);
+  max-height:min(64vh, 520px);
+  overflow-y:auto;
+}
+#menu.cover-screen #start-cfg.box{
+  width:min(460px, 94vw);
+  max-height:min(64vh, 520px);
+  overflow-y:auto;
+}
+.start-cfg-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  font-size:13px;
+  padding:4px 0;
+  border-bottom:1px dashed #6b543155;
+}
+.start-cfg-row:last-of-type{
+  border-bottom:none;
+}
+.start-cfg-row input[type="range"]{
+  width:160px;
+  accent-color:#e0bd70;
+  padding:0;
+  border:none;
+  background:transparent;
+}
+.start-cfg-val{
+  min-width:40px;
+  text-align:right;
+  color:#f0d48a;
+  font-weight:700;
+}
+.start-cfg-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.start-back-link{
+  align-self:center;
+  padding:5px 14px;
+  font-size:12px;
+  background:rgba(20,15,10,.76);
+  border:1px solid #8a724899;
+  color:#e2d2ae;
+}
+#menu.cover-screen #msg{
+  background:rgba(28,12,10,.82);
+  padding:4px 12px;
+  border-radius:4px;
+  border:1px solid #a8423888;
+  min-height:0;
+}
+#menu.cover-screen #msg:empty{
+  display:none;
+}
+
+@media (max-width: 680px){
+  .start-btn{min-width:140px;padding:11px 18px;font-size:15px;letter-spacing:1.4px}
+  .start-btn.primary{min-width:176px;padding:12px 24px;font-size:17px}
+  .start-cfg-row input[type="range"]{width:120px}
+}
+@media (prefers-reduced-motion: reduce){
+  .cover-img,#start-home,#menu.cover-screen .box{animation:none}
+  #menu.cover-screen{transition:none}
+}

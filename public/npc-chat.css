@@ -1,0 +1,24 @@
+/* Interfaz conversacional medieval para los habitantes con IA de Isla Primitiva */
+.npc-ai-meta { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px; }
+.npc-ai-pill { font-size:11px; padding:3px 8px; border-radius:4px; background:#1c150e; border:1px solid #6b573b; color:#e5d3ae; }
+.npc-ai-pill.mood { border-color:#8b7248; color:#f4d078; }
+.npc-ai-pill.trust { border-color:#4e7d47; color:#b4e099; }
+.npc-ai-box { background:#110c07d9; border:1px solid #6e593a; border-radius:6px; padding:10px; margin:8px 0 10px; display:flex; flex-direction:column; gap:8px; }
+.npc-ai-head { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #4e3f28; padding-bottom:5px; }
+.npc-ai-head strong { color:#f0c45c; font-size:13px; }
+.npc-ai-head small { color:#b8aa8c; font-size:11px; }
+.npc-ai-log { max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:4px; }
+.npc-msg { padding:6px 9px; border-radius:5px; font-size:12.5px; line-height:1.38; max-width:92%; }
+.npc-msg.npc { align-self:flex-start; background:#23190f; border:1px solid #6b5638; color:#f2e6cb; }
+.npc-msg.player { align-self:flex-end; background:#1d2b38; border:1px solid #4a6b88; color:#dceaf7; }
+.npc-msg b { display:block; font-size:10.5px; color:#d8b363; margin-bottom:2px; }
+.npc-msg.player b { color:#8fc2ec; }
+.npc-ai-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.npc-ai-actions button { font-size:11.5px; padding:4px 9px; background:#2e2011; border-color:#a58143; color:#ffe39a; }
+.npc-ai-quick { display:flex; flex-wrap:wrap; gap:5px; }
+.npc-ai-quick button { font-size:11px; padding:3px 7px; background:#1c140d; border:1px solid #59472e; color:#d6c5a3; }
+.npc-ai-form { display:flex; gap:6px; }
+.npc-ai-form input { flex:1; background:#19120b; border:1px solid #6d583a; color:#f3e7cf; padding:6px 8px; border-radius:4px; font-size:12.5px; }
+.npc-ai-form button { padding:6px 12px; font-weight:bold; }
+.npc-ai-mems { font-size:11px; color:#b8aa8c; border-top:1px dashed #4a3b26; padding-top:5px; }
+.npc-bubble { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:6px; max-width:220px; width:max-content; padding:4px 8px; border-radius:6px; background:rgba(20,14,8,0.92); border:1px solid #a8874a; color:#f4e8cd; font-size:11px; line-height:1.25; text-align:center; white-space:normal; pointer-events:none; box-shadow:0 3px 10px rgba(0,0,0,0.55); }
