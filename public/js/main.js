@@ -196,6 +196,16 @@ const startScreen = createStartScreen({
   onStyle(v) { try { localStorage.setItem('estilo', v); } catch {} location.reload(); },
 });
 audio.unlock();
+let defaultServerUrl = location.origin;
+const serverUrlsReady = fetch('/servers.json')
+  .then(r => (r.ok ? r.json() : ['']))
+  .then(urls => {
+    const first = Array.isArray(urls) && urls[0] ? String(urls[0]).trim().replace(/\/+$/, '') : '';
+    if (first) defaultServerUrl = first;
+    return urls;
+  })
+  .catch(() => ['']);
+
 function connect(url, first) {
   if (ws) { ws.onclose = null; ws.close(); }
   serverUrl = url;
@@ -216,7 +226,7 @@ $('#auth').onsubmit = e => {
   e.preventDefault();
   $('#msg').textContent = '';
   const m = { t: e.submitter.value, name: $('#user').value, pass: $('#pass').value };
-  connect(location.origin, m);
+  serverUrlsReady.then(() => connect(defaultServerUrl, m));
 };
 $('#create').onsubmit = e => { e.preventDefault(); $('#msg').textContent = ''; send({ t: 'createChar', name: $('#cname').value, color: $('#ccolor').value, profession: $('#cprof').value, sex: preview.sex }); };
 $('#logout').onclick = () => { token = null; store('token', null); location.reload(); };
@@ -257,7 +267,7 @@ function leaveGame(closeSocket = true) {
   resetWorld(); parcelHighlight.clearPin(); ui.close(); ui.closeProvenance(); wardrobe.close(); ui.updateQuestHud();
   $('#hud').classList.add('hidden'); $('#menu').classList.remove('hidden', 'menu-leaving'); $('#dead').classList.add('hidden');
   startScreen.setDim(true);
-  if (closeSocket && ws) { ws.onclose = null; ws.close(); ws = null; serverUrl = null; connect(location.origin); }
+  if (closeSocket && ws) { ws.onclose = null; ws.close(); ws = null; serverUrl = null; connect(defaultServerUrl); }
 }
 
 function addStructure(s) {
@@ -1106,5 +1116,5 @@ renderer.setAnimationLoop(now => {
     retro.render(scene, camera, showFP ? fp.scene : null, showFP ? fp.camera : null);
   }
 });
-connect(location.origin);
+serverUrlsReady.then(() => connect(defaultServerUrl));
 if (location.hash === '#debug') window.__game = { S, send, me, fp, cam, M, ui, fishing, wardrobe, diabloInv, audio, combatFx, npcView, parcelHighlight };
