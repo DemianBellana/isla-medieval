@@ -7,6 +7,8 @@ Movimiento en shared/movement.js (ya acepta valores analógicos y el servidor lo
 - Nuevos: public/js/mobile.js, public/mobile.css
 - Modificado: public/js/main.js (todo condicionado a pantallas táctiles)
 - dist/ regenerado con `npm run build`
+- Al elegir un servidor, solicita pantalla completa y orientación horizontal cuando el navegador lo permite. El botón `⛶` permite alternarla durante el juego.
+- Si el navegador no ofrece esas APIs (limitación habitual en algunos navegadores móviles), muestra un aviso y pide girar el dispositivo manualmente.
 
 ## Validación
 - Modo táctil forzado (`?movil=1`) en navegador de desarrollo a 844×390: controles y CSS cargados, sin errores de JavaScript.

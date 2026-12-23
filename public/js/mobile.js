@@ -20,6 +20,57 @@ export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
   hud.prepend(root);
   const rot = Object.assign(document.createElement('div'), { id: 'm-rotate', textContent: '↻ Girá el dispositivo para jugar en horizontal' });
   document.body.append(rot);
+  const fullscreenNotice = Object.assign(document.createElement('div'), { id: 'm-fs-notice', role: 'status' });
+  fullscreenNotice.setAttribute('aria-live', 'polite');
+  document.body.append(fullscreenNotice);
+  let fullscreenNoticeTimer = 0;
+  function showFullscreenNotice(message) {
+    fullscreenNotice.textContent = message;
+    fullscreenNotice.classList.add('visible');
+    clearTimeout(fullscreenNoticeTimer);
+    fullscreenNoticeTimer = setTimeout(() => fullscreenNotice.classList.remove('visible'), 4500);
+  }
+  async function enterFullscreenAndLandscape() {
+    const root = document.documentElement;
+    if (!document.fullscreenElement) {
+      if (typeof root.requestFullscreen !== 'function') {
+        showFullscreenNotice('Este navegador no permite pantalla completa desde la página. Girá el celular para jugar.');
+        return;
+      }
+      try {
+        await root.requestFullscreen({ navigationUI: 'hide' });
+      } catch (error) {
+        console.error('No se pudo activar la pantalla completa', error);
+        showFullscreenNotice('No se pudo activar la pantalla completa. Girá el celular para jugar.');
+        return;
+      }
+    }
+
+    const orientation = window.screen?.orientation;
+    if (typeof orientation?.lock === 'function') {
+      try {
+        await orientation.lock('landscape');
+      } catch (error) {
+        console.warn('El navegador no permitió fijar la orientación horizontal', error);
+        if (orientation.type?.startsWith('portrait')) showFullscreenNotice('Girá el celular de costado para jugar.');
+      }
+    } else if (orientation?.type?.startsWith('portrait')) {
+      showFullscreenNotice('Girá el celular de costado para jugar.');
+    }
+  }
+  async function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      await enterFullscreenAndLandscape();
+      return;
+    }
+    try {
+      await document.exitFullscreen();
+      window.screen?.orientation?.unlock?.();
+    } catch (error) {
+      console.error('No se pudo salir de la pantalla completa', error);
+      showFullscreenNotice('No se pudo salir de la pantalla completa.');
+    }
+  }
   const $ = s => root.querySelector(s);
 
   // Los botones reproducen las mismas teclas y clics de PC: no hay mecánicas nuevas.
@@ -100,6 +151,20 @@ export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
   button(top, '', '⋯', tap(() => { menubar().classList.remove('m-open'); more.classList.toggle('hidden'); }));
   button(top, '', '👁', press('KeyV'));
   button(top, '', '💬', tap(() => document.documentElement.classList.toggle('m-chat')));
+  const fullscreenButton = button(top, 'm-fullscreen', '⛶', tap(() => { void toggleFullscreen(); }));
+  fullscreenButton.title = 'Pantalla completa';
+  fullscreenButton.setAttribute('aria-label', 'Activar pantalla completa');
+  fullscreenButton.setAttribute('aria-pressed', 'false');
+  document.addEventListener('fullscreenchange', () => {
+    const active = Boolean(document.fullscreenElement);
+    fullscreenButton.textContent = active ? '⤢' : '⛶';
+    fullscreenButton.title = active ? 'Salir de pantalla completa' : 'Pantalla completa';
+    fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
+    fullscreenButton.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelector('#serverList').addEventListener('click', () => {
+    void enterFullscreenAndLandscape();
+  }, true);
   const qBtn = button(top, '', `Gráficos: ${qName}`, tap(() => {
     const names = Object.keys(QUALITY);
     qName = names[(names.indexOf(qName) + 1) % names.length];
