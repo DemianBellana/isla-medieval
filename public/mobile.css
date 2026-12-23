@@ -1,0 +1,65 @@
+/* Todo bajo html.touch: estos estilos no se cargan en PC */
+html.touch, html.touch body { overscroll-behavior: none; touch-action: manipulation }
+html.touch #game, html.touch #m-root { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
+html.touch #m-look, html.touch #m-joy, html.touch #m-root button { pointer-events: auto; touch-action: none }
+html.touch #m-look { position: absolute; inset: 0 }
+html.touch #m-joy { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); width: clamp(110px, 30vh, 160px); aspect-ratio: 1; border-radius: 50%; background: #0006; border: 2px solid #c9ab7199; z-index: 31 }
+html.touch #m-joy i { position: absolute; inset: 30%; border-radius: 50%; background: #c9ab71cc }
+html.touch #m-act { --b: clamp(54px, 15vh, 80px); position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: calc(var(--b) * 2.4); height: calc(var(--b) * 2.4); z-index: 31 }
+html.touch #m-act button { position: absolute; width: var(--b); height: var(--b); border-radius: 50%; padding: 0; font-size: 26px; background: #2a1d12cc; border: 2px solid #c9ab71 }
+html.touch #m-root button:active { background: #8a5a3a }
+html.touch #m-atk { right: 0; bottom: 0; transform: scale(1.12) }
+html.touch #m-blk { right: 0; top: 0 }
+html.touch #m-jmp { left: 0; bottom: 0 }
+html.touch #m-use { left: 8%; top: 8% }
+html.touch #m-top { position: absolute; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 32; white-space: nowrap }
+html.touch #m-top button { min-width: 44px; height: 40px; font-size: 15px }
+html.touch #m-more { position: absolute; top: calc(52px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(440px, 80vw); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; z-index: 33 }
+html.touch #m-more.hidden { display: none }
+html.touch #m-more button { min-height: 44px; font-size: 13px }
+
+/* HUD */
+html.touch #menubar { display: none !important }
+html.touch #menubar.m-open { display: flex !important; flex-wrap: wrap; justify-content: center; position: fixed; inset: 52px 12% auto; gap: 6px; z-index: 34 }
+html.touch #menubar button { min-height: 44px }
+html.touch #chatbox, html.touch #log { display: none }
+html.touch.m-chat #chatbox { display: block; left: 8px; bottom: auto; top: 40%; width: 260px; max-width: 45vw; z-index: 33 }
+html.touch.m-chat #log { display: block }
+html.touch #vitals { left: calc(8px + env(safe-area-inset-left)); top: calc(6px + env(safe-area-inset-top)); transform: scale(.72); transform-origin: left top }
+html.touch #info { display: none }
+html.touch #minimap { right: calc(8px + env(safe-area-inset-right)); top: calc(52px + env(safe-area-inset-top)); width: 92px; height: 92px }
+html.touch #bottomhud { left: 50%; bottom: calc(4px + env(safe-area-inset-bottom)); max-width: none; transform: translateX(-50%) scale(.75); transform-origin: center bottom }
+
+/* paneles */
+html.touch #panel { max-height: calc(100dvh - 16px) !important; max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important; top: 50% !important; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; z-index: 40 }
+html.touch #panel button, html.touch #panel select, html.touch #panel input { min-height: 40px }
+html.touch #diablo-inv { overflow: auto; touch-action: pan-x pan-y }
+html.touch.m-panel #m-root, html.touch.m-panel #bottomhud { display: none }
+html.touch #m-close { display: none; position: fixed; right: calc(6px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top)); width: 46px; height: 46px; z-index: 1000 }
+html.touch.m-panel #m-close { display: block }
+
+#m-rotate { display: none }
+@media (orientation: portrait) {
+  html.touch.m-playing #m-rotate { display: grid; place-items: center; position: fixed; inset: 0; z-index: 2000; background: #120d08f2; color: #f0d9a8; font-size: 20px; text-align: center; padding: 30px }
+}
+
+/* ubicación sin superposiciones */
+html.touch #hud #hero { left: calc(8px + env(safe-area-inset-left)); top: calc(50px + env(safe-area-inset-top)); bottom: auto; transform: scale(.7); transform-origin: left top }
+html.touch #hero #face, html.touch #hero #warn { display: none }
+html.touch #m-top { left: calc(8px + env(safe-area-inset-left)); transform: none }
+html.touch #m-top button { min-width: 40px; height: 38px; padding: 4px 8px; font-size: 13px }
+html.touch #vitals { top: calc(50px + env(safe-area-inset-top)) }
+html.touch #hud #celestial-hud { scale: .7; transform-origin: top center }
+html.touch #hud #goldpill { left: auto; right: calc(8px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top)) }
+
+/* inventario: columnas con altura real y desplazamiento en pantallas bajas */
+html.touch #diablo-inv { padding: 6px; align-items: stretch }
+html.touch .di-frame { height: auto; width: 100% }
+html.touch .di-search-box, html.touch .di-header button:not(.di-search-box button) { min-width: 0 }
+html.touch .di-header { padding: 6px 56px 6px 8px }
+html.touch .di-body { display: flex; align-items: stretch; overflow: auto; -webkit-overflow-scrolling: touch }
+html.touch .di-col { flex: 0 0 min(340px, 85vw); overflow-y: auto; min-height: 0 }
+html.touch .di-col:nth-child(2) { flex-basis: min(430px, 92vw) }
+html.touch .di-grid-scroll { flex: none; overflow: visible }
+html.touch .di-doll-stage { flex: none }
+html.touch .di-col > * { flex-shrink: 0 }

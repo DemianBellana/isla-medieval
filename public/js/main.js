@@ -25,6 +25,7 @@ import { createCombatFX } from './combat-fx.js';
 import { createAnimalBars } from './animal-bars.js';
 import { createStartScreen } from './start-screen.js';
 import { createCelestialClock } from './celestial-clock.js';
+import { TOUCH, quality, initTouch } from './mobile.js';
 import { createParcelHighlight } from './parcel-highlight.js';
 import { buildCityWorkshops, createNpcView } from './npcs.js';
 
@@ -41,7 +42,7 @@ const S = {
 
 // ---------- render ----------
 const canvas = $('#game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: M.HD, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: M.HD && !TOUCH, powerPreference: 'high-performance' });
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8fb8d8');
 scene.fog = new THREE.Fog('#8fb8d8', 40, 190);
@@ -57,7 +58,7 @@ if (M.HD) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(TOUCH ? 1024 : 2048, TOUCH ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 });
   sun.shadow.bias = -.0004; sun.shadow.normalBias = .05;
   scene.add(sun.target);
@@ -105,19 +106,20 @@ const fp = M.createFirstPerson();
 const cam = createCameraController(S.cfg);
 function applyConfig() {
   const ratio = M.HD || S.cfg.wide ? innerWidth / innerHeight : 4 / 3;
-  const h = M.HD ? Math.round(Math.min(innerHeight * devicePixelRatio, 1080) * S.cfg.scale) : S.cfg.res, w = Math.round(h * ratio);
+  const h = M.HD ? Math.round(Math.min(innerHeight * devicePixelRatio, TOUCH ? quality().maxH : 1080) * S.cfg.scale) : S.cfg.res, w = Math.round(h * ratio);
   const boxW = Math.min(innerWidth, innerHeight * ratio), boxH = boxW / ratio;   // 4:3 con bandas negras
   for (const node of [canvas, $('#labels')]) node.style.cssText = `position:fixed;left:${(innerWidth - boxW) / 2}px;top:${(innerHeight - boxH) / 2}px;width:${boxW}px;height:${boxH}px`;
   renderer.setSize(w, h, false);
   retro.setSize(w, h);
   retro.uniforms.dither.value = S.cfg.dither;
   M.affine.value = S.cfg.affine;
-  sun.castShadow = M.HD && !!S.cfg.shadows;
+  sun.castShadow = M.HD && !!S.cfg.shadows && (!TOUCH || quality().shadows);
   camera.aspect = w / h; camera.updateProjectionMatrix();
   fp.setAspect(w / h);
-  world.radius = S.cfg.view;
+  const view = TOUCH ? Math.min(S.cfg.view, quality().view) : S.cfg.view;
+  world.radius = view;
   M.jitter.value = S.cfg.jitter;
-  baseFogFar = M.HD ? 75 * S.cfg.view + 40 : 32 * S.cfg.view + 20;
+  baseFogFar = M.HD ? 75 * view + 40 : 32 * view + 20;
   scene.fog.far = baseFogFar; scene.fog.near = baseFogFar * (M.HD ? 0.1 : 0.18);
 }
 addEventListener('resize', applyConfig);
@@ -180,7 +182,7 @@ const diabloInv = createDiabloInventory(S, send, {
   onInspectProvenance: item => send({ t: 'provenanceOp', op: 'inspect', item }),
   onClose(restore) {
     ui.closeProvenance();
-    if (restore && S.playing && !S.dead) canvas.requestPointerLock?.()?.catch?.(() => {});
+    if (!TOUCH && restore && S.playing && !S.dead) canvas.requestPointerLock?.()?.catch?.(() => {});
   },
   onToggleOpen(isOpen) {
     if (isOpen) { ui.close(); wardrobe.close(); S.keys.clear(); S.blocking = false; }
@@ -676,7 +678,7 @@ canvas.addEventListener('mousedown', e => {
   if (!S.playing || S.dead || diabloInv.open) return;
   $('#chatin').blur();
   if (e.button === 0 && fishing.active && fishing.onMouseDown()) return;
-  if (document.pointerLockElement !== canvas) { canvas.requestPointerLock()?.catch?.(() => {}); ui.close(); return; }
+  if (!TOUCH && document.pointerLockElement !== canvas) { canvas.requestPointerLock()?.catch?.(() => {}); ui.close(); return; }
   if (e.button === 2) {
     if (S.bowDrawing) { S.bowDrawing = false; S.bowDraw = 0; return; }
     if (fishing.active) { send({ t: 'fish', op: 'cancel' }); return; }
@@ -719,8 +721,10 @@ setInterval(() => {
   if (!S.playing || S.dead || ws?.readyState !== 1) return;
   const k = c => (diabloInv.open ? 0 : (S.keys.has(c) ? 1 : 0));
   const fwd = k('KeyW') - k('KeyS'), str = k('KeyD') - k('KeyA'), jmp = !!k('Space'), cr = !!(k('KeyC') || k('ControlLeft') || k('ControlRight'));
-  if (fwd || str || jmp || cr || S.blocking || S.boat || S.mount) S.sitting = false;
-  const inp = { t: 'input', seq: ++S.seq, dt: 1 / 30, f: fwd, s: str, yaw: S.yaw, pitch: S.pitch, bow: S.me?.equip === 'arco' ? (S.bowDraw ?? 0) : 0, run: !!(k('ShiftLeft') || k('ShiftRight')) && !S.bowDrawing, jump: jmp, crouch: cr, block: S.blocking && !S.bowDrawing, sit: !!S.sitting };
+  const stick = TOUCH && !diabloInv.open ? S.touchMove : null; // joystick analógico (solo táctil)
+  const mf = stick ? stick.f : fwd, ms = stick ? stick.s : str;
+  if (mf || ms || jmp || cr || S.blocking || S.boat || S.mount) S.sitting = false;
+  const inp = { t: 'input', seq: ++S.seq, dt: 1 / 30, f: mf, s: ms, yaw: S.yaw, pitch: S.pitch, bow: S.me?.equip === 'arco' ? (S.bowDraw ?? 0) : 0, run: !!(k('ShiftLeft') || k('ShiftRight') || stick?.run) && !S.bowDrawing, jump: jmp, crouch: cr, block: S.blocking && !S.bowDrawing, sit: !!S.sitting };
   if (S.boat) {
     S.anim = S.boat.driving ? (Math.abs(inp.f) > 0.1 || Math.abs(inp.s) > 0.1 ? M.ANIM.WALK : M.ANIM.IDLE) : (inp.f || inp.s ? M.ANIM.WALK : M.ANIM.IDLE);
   } else {
@@ -1074,7 +1078,7 @@ renderer.setAnimationLoop(now => {
       const aboard = S.boat && FISH_HOLD[S.boats.get(S.boat.id)?.type];
       netHud($('#netbar'), aboard && !S.dead && netState?.boatId === S.boat.id ? netState : null);
       const tgt = target();
-      $('#prompt').textContent = S.dead ? '' : (document.pointerLockElement === canvas || S.placing) ? promptText(tgt) : 'Hacé clic para controlar · O: ayuda';
+      $('#prompt').textContent = S.dead ? '' : (TOUCH || document.pointerLockElement === canvas || S.placing) ? promptText(tgt) : 'Hacé clic para controlar · O: ayuda';
       const ani = tgt?.kind === 'animal' ? tgt : animalFocus();
       ui.updateTargetBar(ani, tgt?.kind === 'struct' ? tgt.s : null);
       const hh = String(dayInfo.hour).padStart(2, '0'), mm = String(dayInfo.minute).padStart(2, '0');
@@ -1116,5 +1120,6 @@ renderer.setAnimationLoop(now => {
     retro.render(scene, camera, showFP ? fp.scene : null, showFP ? fp.camera : null);
   }
 });
+initTouch({ S, canvas, applyConfig, isPanelOpen: () => diabloInv.open || !!wardrobe.open || !document.querySelector('#panel').classList.contains('hidden') });
 serverUrlsReady.then(() => connect(defaultServerUrl));
 if (location.hash === '#debug') window.__game = { S, send, me, fp, cam, M, ui, fishing, wardrobe, diabloInv, audio, combatFx, npcView, parcelHighlight };
