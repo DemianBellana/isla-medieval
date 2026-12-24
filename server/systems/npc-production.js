@@ -23,6 +23,11 @@ function withSortedLocks(keys, fn) {
   return runAt(0);
 }
 
+function restoreObject(target, snapshot) {
+  for (const key of Object.keys(target)) if (!Object.hasOwn(snapshot, key)) delete target[key];
+  for (const [key, value] of Object.entries(snapshot)) target[key] = structuredClone(value);
+}
+
 export const npcProductionSystem = {
   getNpcGold(npcId) {
     if (!this.store?.db) return 0;
@@ -161,7 +166,6 @@ export const npcProductionSystem = {
       this.addXp(c, 'comercio', Math.min(6, Math.max(1, Math.ceil(total / 12))));
       this.grantXp(c, Math.min(24, 6 + Math.floor(total / 6)), 'comercio', 'npc_sell');
       this.onTutorialTrade?.(c, 'sell');
-      this.status(sess);
       this.recordNpcInteractionEvent?.(npcId, c, {
         kind: 'supply',
         summary: `${c.name} abasteció al taller con ${qty}× ${ITEMS[item].n} por ${total} oro`,
@@ -170,16 +174,36 @@ export const npcProductionSystem = {
         tradeDelta: 1,
         worldSummary: total >= 40 ? `${c.name} abasteció a ${def.name} con ${qty}× ${ITEMS[item].n}` : '',
       });
-      this.note(sess, `Vendiste ${qty}× ${ITEMS[item].n} a ${def.name} por +${total} oro (${unitPrice} oro c/u)`);
-      this.sendNpcPanel(sess, npcId);
       return { ok: true, item, qty, unitPrice, total, npcGoldAfter: this.getNpcGold(npcId) };
     });
 
-    if (m.opId && this.withIdempotency) {
-      const wrapped = this.withIdempotency(sess.c.id, `npc_sell:${npcId}`, m.opId, opId => execute(opId));
-      return wrapped.result;
+    const c = sess.c;
+    const saved = this.store.npcs.get(npcId);
+    const before = {
+      character: structuredClone(c),
+      npc: saved ? structuredClone(saved) : null,
+      dirty: new Map(this.store.dirty),
+    };
+    let wrapped;
+    try {
+      wrapped = this.withIdempotency(sess.c.id, `npc_sell:${npcId}`, m.opId, opId => execute(opId));
+    } catch (error) {
+      restoreObject(c, before.character);
+      this.store.characters.set(c.id, c);
+      if (saved && before.npc) {
+        restoreObject(saved, before.npc);
+        this.store.npcs.set(npcId, saved);
+      }
+      this.store.dirty.clear();
+      for (const [key, value] of before.dirty) this.store.dirty.set(key, value);
+      throw error;
     }
-    return execute(null);
+    if (!wrapped.replayed) {
+      this.status(sess);
+      this.note(sess, `Vendiste ${qty}× ${ITEMS[item].n} a ${def.name} por +${wrapped.result.total} oro (${wrapped.result.unitPrice} oro c/u)`);
+      this.sendNpcPanel(sess, npcId);
+    }
+    return wrapped.result;
   },
 
   // Producción física real de un taller NPC: consume insumos existentes y crea producto con linaje P1.
@@ -325,10 +349,9 @@ export const npcProductionSystem = {
         const sSaved = this.store.npcs.get(r.seller);
         const bSaved = this.store.npcs.get(r.buyer);
         if (!sSaved || !bSaved) return null;
-        sSaved.stock ??= {}; bSaved.stock ??= {};
 
-        const sHave = sSaved.stock[r.item] ?? 0;
-        const bHave = bSaved.stock[r.item] ?? 0;
+        const sHave = sSaved.stock?.[r.item] ?? 0;
+        const bHave = bSaved.stock?.[r.item] ?? 0;
         if (sHave < Math.max(r.qty, r.minSellerStock ?? r.qty)) return null;
         if (bHave >= buyRule.target || bHave + r.qty > buyRule.max) return null;
 
@@ -343,29 +366,39 @@ export const npcProductionSystem = {
         if (buyerBal < total) return { traded: false, reason: 'insufficient_funds', buyer: r.buyer, need: total, have: buyerBal };
 
         let moved = [];
-        runAtomic(this.store.db, () => {
-          postJournalEntry(this.store.db, {
-            txType: 'npc_inter_trade',
-            debitAcct: buyerAcct,
-            creditAcct: sellerAcct,
-            amount: total,
-            category: 'npc_inter_trade',
-            reason: `Comercio entre talleres: ${buyerDef.name} compró ${r.qty}× ${ITEMS[r.item]?.n ?? r.item} a ${sellerDef.name}`,
-            meta: { seller: r.seller, buyer: r.buyer, item: r.item, qty: r.qty, unitPrice },
+        const sellerNext = { ...sSaved, stock: { ...(sSaved.stock ?? {}) } };
+        const buyerNext = { ...bSaved, stock: { ...(bSaved.stock ?? {}) } };
+        const dirtyBefore = new Map(this.store.dirty);
+        try {
+          runAtomic(this.store.db, () => {
+            postJournalEntry(this.store.db, {
+              txType: 'npc_inter_trade',
+              debitAcct: buyerAcct,
+              creditAcct: sellerAcct,
+              amount: total,
+              category: 'npc_inter_trade',
+              reason: `Comercio entre talleres: ${buyerDef.name} compró ${r.qty}× ${ITEMS[r.item]?.n ?? r.item} a ${sellerDef.name}`,
+              meta: { seller: r.seller, buyer: r.buyer, item: r.item, qty: r.qty, unitPrice },
+            });
+            moved = this.provTransfer('npc', r.seller, 'npc', r.buyer, { [r.item]: r.qty }, {
+              eventType: 'npc_trade',
+              goldAmount: total,
+              note: `Traspaso comercial ${sellerDef.name} → ${buyerDef.name}`,
+            });
+            sellerNext.stock[r.item] = sHave - r.qty;
+            if (sellerNext.stock[r.item] <= 0) delete sellerNext.stock[r.item];
+            buyerNext.stock[r.item] = bHave + r.qty;
+            this.store.save('npcs', sellerNext);
+            this.store.save('npcs', buyerNext);
+            this.store.flush();
           });
-          moved = this.provTransfer('npc', r.seller, 'npc', r.buyer, { [r.item]: r.qty }, {
-            eventType: 'npc_trade',
-            goldAmount: total,
-            note: `Traspaso comercial ${sellerDef.name} → ${buyerDef.name}`,
-          });
-        });
-
-        sSaved.stock[r.item] = sHave - r.qty;
-        if (sSaved.stock[r.item] <= 0) delete sSaved.stock[r.item];
-        bSaved.stock[r.item] = bHave + r.qty;
-        this.store.save('npcs', sSaved);
-        this.store.save('npcs', bSaved);
-        this.store.flush();
+        } catch (error) {
+          this.store.npcs.set(r.seller, sSaved);
+          this.store.npcs.set(r.buyer, bSaved);
+          this.store.dirty.clear();
+          for (const [key, value] of dirtyBefore) this.store.dirty.set(key, value);
+          throw error;
+        }
 
         try {
           recordWorldEvent(this.store.db, {

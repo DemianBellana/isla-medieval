@@ -14,6 +14,11 @@ const fail = msg => { throw new Error(msg); };
 const WALK_SPEED = 1.45;
 const BELL_HOURS = new Set([6, 12, 18, 21]);
 
+function restoreObject(target, snapshot) {
+  for (const key of Object.keys(target)) if (!Object.hasOwn(snapshot, key)) delete target[key];
+  for (const [key, value] of Object.entries(snapshot)) target[key] = structuredClone(value);
+}
+
 export const npcsSystem = {
   initNpcs() {
     this.npcRuntime = new Map();
@@ -430,7 +435,6 @@ export const npcsSystem = {
         this.give(c, { [item]: qty }, false);
         this.onTutorialItemGain?.(c, { [item]: qty });
         this.onTutorialTrade?.(c, 'buy');
-        this.status(sess);
         this.recordNpcInteractionEvent?.(npcId, c, {
           kind: 'trade',
           summary: `${c.name} compró ${qty}× ${ITEMS[item].n} por ${total} oro`,
@@ -440,15 +444,36 @@ export const npcsSystem = {
           goldSpent: total,
           worldSummary: total >= 50 ? `${c.name} hizo una compra importante (${qty}× ${ITEMS[item].n}) en el puesto de ${def.name}` : '',
         });
-        this.note(sess, `Compraste ${qty}× ${ITEMS[item].n} a ${def.name} por ${total} oro`);
-        this.sendNpcPanel(sess, npcId);
         return { ok: true, item, qty, unitPrice, total };
       });
 
-      if (m.opId && this.withIdempotency) {
-        return this.withIdempotency(sess.c.id, `npc_buy:${npcId}`, m.opId, opId => runBuy(opId)).result;
+      const c = sess.c;
+      const saved = this.store.npcs.get(npcId);
+      const before = {
+        character: structuredClone(c),
+        npc: saved ? structuredClone(saved) : null,
+        dirty: new Map(this.store.dirty),
+      };
+      let wrapped;
+      try {
+        wrapped = this.withIdempotency(sess.c.id, `npc_buy:${npcId}`, m.opId, opId => runBuy(opId));
+      } catch (error) {
+        restoreObject(c, before.character);
+        this.store.characters.set(c.id, c);
+        if (saved && before.npc) {
+          restoreObject(saved, before.npc);
+          this.store.npcs.set(npcId, saved);
+        }
+        this.store.dirty.clear();
+        for (const [key, value] of before.dirty) this.store.dirty.set(key, value);
+        throw error;
       }
-      return runBuy(null);
+      if (!wrapped.replayed) {
+        this.status(sess);
+        this.note(sess, `Compraste ${qty}× ${ITEMS[item].n} a ${def.name} por ${wrapped.result.total} oro`);
+        this.sendNpcPanel(sess, npcId);
+      }
+      return wrapped.result;
     }
   },
 };

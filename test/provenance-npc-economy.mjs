@@ -234,19 +234,46 @@ try {
   });
   const borinGold0 = gp.getNpcGold('npc_herrero');
   const ironPriceLowStock = gp.getNpcBuyPrice('npc_herrero', 'hierro'); // stock 0 -> +25% urgencia
+  const failedSellBefore = {
+    playerCoins: pMinero.coins,
+    playerIron: pMinero.inv.hierro,
+    npcGold: gp.getNpcGold('npc_herrero'),
+    npcIron: gp.store.npcs.get('npc_herrero').stock.hierro ?? 0,
+    ledgerEntries: gp.store.db.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get().n,
+  };
+  const originalFlush = gp.store.flush.bind(gp.store);
+  gp.store.flush = () => { throw new Error('injected NPC sale persistence failure'); };
+  try {
+    assert.throws(() => gp.npcOp(sp1, { id: 'npc_herrero', op: 'sell', item: 'hierro', qty: 1 }), /injected NPC sale persistence failure/);
+  } finally {
+    gp.store.flush = originalFlush;
+  }
+  ok(pMinero.coins === failedSellBefore.playerCoins
+    && pMinero.inv.hierro === failedSellBefore.playerIron
+    && gp.getNpcGold('npc_herrero') === failedSellBefore.npcGold
+    && (gp.store.npcs.get('npc_herrero').stock.hierro ?? 0) === failedSellBefore.npcIron
+    && gp.store.db.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get().n === failedSellBefore.ledgerEntries
+    && gp.auditEconomy().ok && gp.auditProvenance().ok,
+    '[P2-03a] Un fallo al persistir una venta NPC sin opId revierte caja, inventario, stock y procedencia juntos');
   const sellRes1 = gp.npcOp(sp1, { id: 'npc_herrero', op: 'sell', item: 'hierro', qty: 9, opId: 'sell_iron_9' });
   const ironPriceAfter = gp.getNpcBuyPrice('npc_herrero', 'hierro');
   gp.npcOp(sp1, { id: 'npc_herrero', op: 'sell', item: 'madera', qty: 6, opId: 'sell_wood_6' });
   gp.npcOp(sp1, { id: 'npc_herrero', op: 'sell', item: 'cuero', qty: 2, opId: 'sell_leather_2' });
+  const worldGoldBeforeStone = gp.auditEconomy().actualTotal;
+  const playerGoldBeforeStone = pMinero.coins;
+  const npcGoldBeforeStone = gp.getNpcGold('npc_herrero');
   gp.npcOp(sp1, { id: 'npc_herrero', op: 'sell', item: 'piedra', qty: 4, opId: 'sell_stone_4' });
   const borinGoldAfterBuys = gp.getNpcGold('npc_herrero');
+  const stoneSaleAudit = gp.auditEconomy();
   // Verificar anti-arbitraje en Bruno (vende y compra madera)
   const brunoSellWood = gp.getNpcSellPrice('npc_carpintero', 'madera');
   const brunoBuyWood = gp.getNpcBuyPrice('npc_carpintero', 'madera');
   ok(sellRes1.ok && ironPriceLowStock > ironPriceAfter && pMinero.coins > 0
     && borinGoldAfterBuys === borinGold0 - pMinero.coins
-    && brunoBuyWood < brunoSellWood,
-    `[P2-03] npcOp: 'sell' paga desde cuenta npc:npc_herrero con precio dinámico por escasez (${ironPriceLowStock}→${ironPriceAfter} oro) y anti-arbitraje (${brunoBuyWood}<${brunoSellWood})`);
+    && brunoBuyWood < brunoSellWood
+    && stoneSaleAudit.ok && stoneSaleAudit.actualTotal === worldGoldBeforeStone
+    && pMinero.coins - playerGoldBeforeStone === npcGoldBeforeStone - gp.getNpcGold('npc_herrero'),
+    `[P2-03] La piedra se paga desde la caja finita del herrero sin crear oro (global=${worldGoldBeforeStone}); precio dinámico ${ironPriceLowStock}→${ironPriceAfter}, anti-arbitraje ${brunoBuyWood}<${brunoSellWood}`);
 
   // [P2-04] Producción física real de Borin: funde 3× hierro->lingote y forja espada con linaje P1 del MineroReal
   const c1 = gp.npcRunCraftCycle('npc_herrero', { recipeOut: 'lingote' });
@@ -259,6 +286,28 @@ try {
   ok(c1.produced && c2.produced && c3.produced && cSword.produced
     && swordAtBorin?.crafterName === 'Borin' && tracedToMiner && scarceSwordPrice > 84,
     `[P2-04] Borin fundió lingotes y forjó Espada real (linaje ← hierro de MineroReal, precio por escasez 1/2 = ${scarceSwordPrice} oro > 84 base)`);
+
+  const failedBuyBefore = {
+    playerCoins: pComprador.coins,
+    playerSword: pComprador.inv.espada ?? 0,
+    npcGold: gp.getNpcGold('npc_herrero'),
+    npcSword: gp.store.npcs.get('npc_herrero').stock.espada ?? 0,
+    ledgerEntries: gp.store.db.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get().n,
+  };
+  const flushBeforeFailedBuy = gp.store.flush.bind(gp.store);
+  gp.store.flush = () => { throw new Error('injected NPC purchase persistence failure'); };
+  try {
+    assert.throws(() => gp.npcOp(sp2, { id: 'npc_herrero', op: 'buy', item: 'espada', qty: 1 }), /injected NPC purchase persistence failure/);
+  } finally {
+    gp.store.flush = flushBeforeFailedBuy;
+  }
+  ok(pComprador.coins === failedBuyBefore.playerCoins
+    && (pComprador.inv.espada ?? 0) === failedBuyBefore.playerSword
+    && gp.getNpcGold('npc_herrero') === failedBuyBefore.npcGold
+    && (gp.store.npcs.get('npc_herrero').stock.espada ?? 0) === failedBuyBefore.npcSword
+    && gp.store.db.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get().n === failedBuyBefore.ledgerEntries
+    && gp.auditEconomy().ok && gp.auditProvenance().ok,
+    '[P2-05a] Un fallo al persistir una compra NPC sin opId revierte caja, inventario, stock y procedencia juntos');
 
   // [P2-05] Borin intenta forjar otra espada SIN materiales restantes -> bloqueado sin inventar insumos
   const cSwordNoMat = gp.npcRunCraftCycle('npc_herrero', { recipeOut: 'espada' });
@@ -309,7 +358,30 @@ try {
   const borinGoldBefore = gp.getNpcGold('npc_herrero');
   const brunoWoodBefore = gp.store.npcs.get('npc_carpintero').stock.madera ?? 0;
   const borinWoodBefore = gp.store.npcs.get('npc_herrero').stock.madera ?? 0;
-  const inter = gp.npcRunInterNpcTrade({ seller: 'npc_carpintero', buyer: 'npc_herrero', item: 'madera', qty: 2, minSellerStock: 4 });
+  const route = { seller: 'npc_carpintero', buyer: 'npc_herrero', item: 'madera', qty: 2, minSellerStock: 4 };
+  const interBefore = {
+    ledgerEntries: gp.store.db.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get().n,
+    itemEvents: gp.store.db.prepare('SELECT COUNT(*) AS n FROM item_events').get().n,
+  };
+  const flushBeforeInterTrade = gp.store.flush.bind(gp.store);
+  gp.store.flush = () => {
+    flushBeforeInterTrade();
+    throw new Error('injected inter-NPC persistence failure');
+  };
+  try {
+    assert.throws(() => gp.npcRunInterNpcTrade(route), /injected inter-NPC persistence failure/);
+  } finally {
+    gp.store.flush = flushBeforeInterTrade;
+  }
+  ok(gp.getNpcGold('npc_carpintero') === brunoGoldBefore
+    && gp.getNpcGold('npc_herrero') === borinGoldBefore
+    && (gp.store.npcs.get('npc_carpintero').stock.madera ?? 0) === brunoWoodBefore
+    && (gp.store.npcs.get('npc_herrero').stock.madera ?? 0) === borinWoodBefore
+    && gp.store.db.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get().n === interBefore.ledgerEntries
+    && gp.store.db.prepare('SELECT COUNT(*) AS n FROM item_events').get().n === interBefore.itemEvents
+    && gp.auditEconomy().ok && gp.auditProvenance().ok,
+    '[P2-08a] Un fallo tras guardar el comercio entre NPC revierte caja, stock y activos P1 en una transacción');
+  const inter = gp.npcRunInterNpcTrade(route);
   const movedWoodHistory = inter.moved?.[0] ? gp.provGetAssetHistory(inter.moved[0].assetId) : null;
   ok(inter.traded
     && gp.getNpcGold('npc_carpintero') === brunoGoldBefore + inter.total
@@ -368,7 +440,7 @@ try {
     `[P2-10] Persistencia tras reinicio + doble auditoría exacta (oro diff=0, bankDiff=0, activos=${audP2Prov.totalTrackedUnits} u., 0 desvíos)`);
 
   dbP2R.close();
-  console.log(`\n✅ Etapas P1 + P2 verificadas: ${passed}/22 pruebas aprobadas.`);
+  console.log(`\n✅ Etapas P1 + P2 verificadas: ${passed}/25 pruebas aprobadas.`);
 
   // =========================================================================
   // ETAPA P3 — Gemini con contexto real P1/P2, Historia del Objeto, Pestaña Vender y Misión 10
@@ -755,7 +827,7 @@ try {
 
   dbT.close();
   dbP4R.close();
-  console.log(`\n✅ Etapas P1 + P2 + P3 + P4 + Herramientas Obligatorias verificadas: ${passed}/40 pruebas aprobadas.`);
+  console.log(`\n✅ Etapas P1 + P2 + P3 + P4 + Herramientas Obligatorias verificadas: ${passed}/43 pruebas aprobadas.`);
 } finally {
   try { rmSync(dir, { recursive: true, force: true }); } catch {}
 }

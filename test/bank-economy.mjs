@@ -188,6 +188,7 @@ try {
   assert.equal(bBalSameTime, bBalBeforeTime, 'Entrar múltiples veces sin paso de tiempo real no genera intereses');
   // Avanzar 365 días reales (1 año) -> cuenta disponible de 500 @ 1.5% gana +7 oro pagados desde bank:revenue!
   g._nowOverrideMs = baseNow + 365 * DAY_MS;
+  const bHpBeforeOverdue = bChar.hp;
   g.tickBank(g._nowOverrideMs);
   const bAfterYear = g.store.db.prepare('SELECT demand_bal FROM bank_accounts WHERE char_id=?').get(bChar.id).demand_bal;
   const termB = g.store.db.prepare('SELECT * FROM bank_deposits WHERE char_id=?').get(bChar.id);
@@ -202,8 +203,8 @@ try {
   assert(bLoanOverdue.mora_fee > 0, 'Se aplicó interés por mora aceptado');
   g.leave(sB);
   const bLoanAfterDisconnect = g.store.db.prepare("SELECT * FROM bank_loans WHERE id=?").get(bLoanOverdue.id);
-  ok(bLoanAfterDisconnect.status === 'overdue' && bLoanAfterDisconnect.principal_remaining === 60,
-    'Desconectarse conserva íntegras las deudas y cuentas sin borrar obligaciones ni embargar bienes');
+  ok(bLoanAfterDisconnect.status === 'overdue' && bLoanAfterDisconnect.principal_remaining === 60 && bChar.hp === bHpBeforeOverdue,
+    'La deuda vencida persiste, no embarga bienes ni reduce la salud del jugador');
   const sB2 = g.join(sock(), 2, bChar.id);
 
   // 16. Repetir solicitudes con el mismo opId (idempotencia estricta)
