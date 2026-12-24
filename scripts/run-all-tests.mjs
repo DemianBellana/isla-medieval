@@ -7,6 +7,7 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const suites = [
   'test/provenance-npc-economy.mjs',
   'test/ground-branches.mjs',
+  'test/ground-branches-net.mjs',
   'test/tutorial-economy-land.mjs',
   'test/bank-economy.mjs',
   'test/npc-ai.mjs',

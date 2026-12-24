@@ -1,7 +1,7 @@
 // Acciones de juego. Cada una valida distancia, permisos, materiales y cadencia en el servidor.
 import { randomUUID } from 'node:crypto';
 import { sanitizeLook } from '../../shared/look.js';
-import { SPAWN, TOWN_R, WATER, WORLD_HALF, height, biome, sectorNodes, sectorOf, validateDockSpot } from '../../shared/world.js';
+import { SPAWN, TOWN_R, WATER, WORLD_HALF, height, biome, sectorNodes, sectorOf, validateDockSpot, underFootprint } from '../../shared/world.js';
 import { ITEMS, NODES, PIECES, RECIPES, ANIMALS, CROPS, levelOf, EQUIP_SLOT_IDS, itemEquipSlot, FIRE } from '../../shared/data.js';
 import { withResourceLock } from '../storage/lock.js';
 
@@ -34,6 +34,10 @@ export const actions = {
     const existingState = this.store.nodes.get(id);
     if (existingState && existingState.left <= 0) { this.gone.add(id); fail('Recurso agotado'); }
     const def = NODES[n.type];
+    if (n.type === 'rama_seca' && this.structuresNear(n.x, n.z).some(s => {
+      const p = PIECES[s.type], turned = s.rot % 2;
+      return underFootprint(n, s.x, s.z, turned ? p.hz : p.hx, turned ? p.hx : p.hz);
+    })) fail('La rama quedó tapada por una construcción');
     const hasUsableEquip = c.equip && (c.inv[c.equip] ?? 0) > 0 && (c.dur?.[c.equip] == null || c.dur[c.equip] > 0);
     const tool = hasUsableEquip ? ITEMS[c.equip] : null;
     const good = tool && tool.tool === def.tool;
@@ -92,7 +96,7 @@ export const actions = {
     });
     this.onTutorialGather?.(c, got);
     this.status(sess);
-    const isPlant = n.type === 'arbusto' || n.type === 'hierba' || n.type === 'frutal' || n.type === 'piedrita';
+    const isPlant = n.type === 'arbusto' || n.type === 'hierba' || n.type === 'frutal' || n.type === 'piedrita' || n.type === 'rama_seca';
     const kind = n.type === 'arbol' ? (good ? 'chop' : 'gather_manual')
       : (def.tool === 'roca') ? (good ? 'mine' : 'gather_manual')
       : isPlant ? 'gather_plant'
@@ -403,7 +407,7 @@ export const actions = {
 
   addFuel(sess, s) {
     const c = sess.c, item = Object.keys(FIRE.fuel).find(k => c.inv[k] > 0);
-    if (!item) fail('No tenés combustible (madera, tablas o fibra)');
+    if (!item) fail('No tenés combustible (ramas, madera, tablas o fibra)');
     const left = this.fireLeft(s);
     if (left > FIRE.max - 1) fail('La fogata no admite más combustible');
     if (!this.cooldown(sess, 'fuel', 0.4)) return;

@@ -164,18 +164,55 @@ function mesh(g, m, x = 0, y = 0, z = 0, parent) {
   const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = HD; parent?.add(o); return o;
 }
 
+const BRANCH_SHAPES = [
+  [[.048, .022, [-.55, 0, .03], [-.18, .006, -.035], [.17, .004, .025], [.55, .012, -.02]],
+    [.022, .008, [-.18, .006, -.035], [0, .045, -.2], [.06, .055, -.3]],
+    [.018, .007, [.17, .004, .025], [.33, .04, .19]], [.012, .005, [0, .045, -.2], [-.04, .06, -.29]]],
+  [[.052, .03, [-.52, 0, -.02], [-.2, .008, .03], [.06, .004, -.01]],
+    [.03, .012, [.06, .004, -.01], [.28, .012, .13], [.5, .02, .17]],
+    [.026, .01, [.06, .004, -.01], [.25, .006, -.1], [.45, .01, -.25]],
+    [.014, .006, [.28, .012, .13], [.33, .05, .29]], [.013, .006, [-.2, .008, .03], [-.29, .045, .18]]],
+  [[.04, .018, [-.42, 0, -.08], [-.12, .006, .05], [.1, .004, .0], [.4, .012, .14]],
+    [.018, .006, [-.12, .006, .05], [-.17, .05, .24]], [.02, .007, [.1, .004, 0], [.27, .035, -.17], [.3, .05, -.27]],
+    [.012, .005, [.27, .035, -.17], [.41, .045, -.18]]],
+];
+const GIRTH = 1.3;
+const BARK_TINT = [1, 1, 1], CUT_TINT = [1.65, 1.55, 1.35];
+function branchGeometry(limbs) {
+  const pos = [], nor = [], uv = [], col = [];
+  const up = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), b = new THREE.Vector3(), dir = new THREE.Vector3(), q = new THREE.Quaternion();
+  for (const [r0, r1, ...points] of limbs) {
+    const n = points.length - 1;
+    for (let i = 0; i < n; i++) {
+      a.fromArray(points[i]); b.fromArray(points[i + 1]); dir.subVectors(b, a);
+      const len = dir.length(), ra = r0 + (r1 - r0) * i / n, rb = r0 + (r1 - r0) * (i + 1) / n;
+      const indexed = new THREE.CylinderGeometry(rb * GIRTH, ra * GIRTH, len * 1.06, 6);
+      q.setFromUnitVectors(up, dir.normalize());
+      indexed.applyQuaternion(q).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      const g = indexed.toNonIndexed(), side = indexed.groups[0].count;
+      pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); uv.push(...g.attributes.uv.array);
+      for (let v = 0; v < g.attributes.position.count; v++) col.push(...(v < side ? BARK_TINT : CUT_TINT));
+      indexed.dispose(); g.dispose();
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+export const branchParts = () => ({
+  geos: BRANCH_SHAPES.map((shape, i) => cached(`branch${i}`, () => branchGeometry(shape))),
+  material: mat('#ffffff', { vertexColors: true, map: texture('drywood', [146, 118, 80], 25, 'bark') }),
+});
+
 // Partes [geometría, material, x,y,z] de cada recurso, usadas con InstancedMesh.
 export function nodeParts(type) {
   if (HD) {
     const trunk = (h, a, b) => [cylG(a, b, h, 10), bark(), 0, h / 2, 0];
     if (type === 'arbol') return [trunk(4.2, .14, .36), [crown(1.9, 3.6, 130, 1), (seasonalMats.tree ??= foliage('#5d7a33', 'tree')), 0, 4.4, 0]];
     if (type === 'frutal') return [trunk(2, .15, .3), [crown(1.7, 1.8, 90, 2), (seasonalMats.fruit ??= foliage('#6f8f3a', 'fruit')), 0, 2.8, 0], [ico(.13), mat('#c9372a'), .9, 2.3, .9], [ico(.13), mat('#c9372a'), -1.1, 2.7, .5], [ico(.13), mat('#d98a2b'), .2, 2.1, -1.3]];
-    if (type === 'rama_seca') {
-      const stickX = cached('dry-stick-x', () => new THREE.CylinderGeometry(.025, .045, .72, 5).rotateZ(Math.PI / 2));
-      const stickZ = cached('dry-stick-z', () => new THREE.CylinderGeometry(.015, .03, .4, 5).rotateX(Math.PI / 2));
-      const deadwood = mat('#ffffff', { map: texture('drywood', [146, 118, 80], 25, 'bark') });
-      return [[stickX, deadwood, 0, .04, 0], [stickZ, deadwood, .04, .035, .08]];
-    }
     if (type === 'piedrita') return [[rockG(.2), stone(), 0, .09, 0], [rockG(.13), stone(), .32, .06, .14], [rockG(.1), stone(), -.22, .05, .25]];
     if (type === 'arbusto') return [[crown(.75, .8, 30, 3), (seasonalMats.bush ??= foliage('#587535', 'bush')), 0, .5, 0], [ico(.09), mat('#6b3a9c'), .45, .7, .35], [ico(.09), mat('#6b3a9c'), -.4, .85, .3]];
     if (type === 'hierba') return [[tuft().geo, tuft().mat, 0, 0, 0], [tuft().geo, tuft().mat, .35, 0, .25], [tuft().geo, tuft().mat, -.3, 0, -.2]];
@@ -186,12 +223,6 @@ export function nodeParts(type) {
     if (type === 'oro') return [[rockG(1), mat('#ffffff', { map: texture('ore_au', [74, 68, 58], 55) }), 0, .35, 0], [rockG(.28), mat('#f2c238', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), .6, .82, .32], [rockG(.22), mat('#ffd452', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), -.48, .9, -.4], [rockG(.18), mat('#f2c238', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), .1, 1.05, -.25]];
   }
   switch (type) {
-    case 'rama_seca': {
-      const stickX = cached('dry-stick-x', () => new THREE.CylinderGeometry(.025, .045, .72, 5).rotateZ(Math.PI / 2));
-      const stickZ = cached('dry-stick-z', () => new THREE.CylinderGeometry(.015, .03, .4, 5).rotateX(Math.PI / 2));
-      const deadwood = mat('#8a6843');
-      return [[stickX, deadwood, 0, .04, 0], [stickZ, deadwood, .04, .035, .08]];
-    }
     case 'piedrita': return [[ico(.2), stone(), 0, .09, 0], [ico(.13), stone(), .32, .06, .14], [ico(.1), stone(), -.22, .05, .25]];
     case 'arbol': return [[cylG(.2, .34, 2.4), bark(), 0, 1.2, 0], [coneG(1.7, 2.4), (seasonalMats.ps1Leaf ??= leaf()), 0, 3, 0], [coneG(1.2, 2), (seasonalMats.ps1Leaf ??= leaf()), 0, 4.3, 0]];
     case 'frutal': return [[cylG(.18, .3, 1.8), bark(), 0, .9, 0], [ico(1.4), (seasonalMats.ps1Leaf ??= leaf()), 0, 2.6, 0], [ico(.16), mat('#d8402f'), .9, 2.2, .8], [ico(.16), mat('#d8402f'), -1, 2.7, .6], [ico(.16), mat('#e8962f'), .2, 2.1, -1.2]];

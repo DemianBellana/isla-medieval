@@ -275,7 +275,8 @@ export const tutorialSystem = {
     if (tut.status !== 'active') return;
     let changed = false;
     if (tut.step === 1) {
-      if (got.madera) changed = this._addObj(tut, 'gather_wood', got.madera, 10) || changed;
+      const wood = (got.madera ?? 0) + (got.rama ?? 0);
+      if (wood) changed = this._addObj(tut, 'gather_wood', wood, 10) || changed;
       if (got.piedra) changed = this._addObj(tut, 'gather_stone', got.piedra, 10) || changed;
     }
     if (tut.step === 3) {

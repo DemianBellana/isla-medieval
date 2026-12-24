@@ -1,8 +1,8 @@
 ﻿// Carga por sectores con LOD: cerca = detalle + recursos instanciados; lejos = terreno simple.
 import * as THREE from 'three';
-import { SECTOR, WATER, SPAWN, CAVES, CAVE_ROCKS, hash, height, biome, sectorNodes, sectorOf, waveHeight, inChurch, inBank } from '/shared/world.js';
+import { SECTOR, WATER, SPAWN, CAVES, CAVE_ROCKS, hash, height, biome, sectorNodes, sectorOf, waveHeight, inChurch, inBank, underFootprint } from '/shared/world.js';
 import { buildTown } from './town.js';
-import { HD, mat, mesh, texture, nodeParts, caveRock, tuft, boxG, cylG } from './models.js';
+import { HD, mat, mesh, texture, nodeParts, branchParts, caveRock, tuft, boxG, cylG } from './models.js';
 
 const HD_COLORS = { agua: '#7d7558', playa: '#cbb487', llanura: '#8a8f4a', pradera: '#6f8a3c', bosque: '#4a6030', montana: '#7a7064', nieve: '#e4e6e8', pantano: '#4f5238', cueva: '#47403a' };
 const PS1_COLORS = { agua: '#8a8660', playa: '#d9c88a', llanura: '#8fa84a', pradera: '#6fa83e', bosque: '#3f6e32', montana: '#7d7468', nieve: '#e8ecf0', pantano: '#566040', cueva: '#4a4440' };
@@ -11,6 +11,16 @@ export const biomeColor = b => COLORS[b];
 
 const GREEN = ['llanura', 'pradera', 'bosque', 'pantano'];
 const FLOWERS = ['#e9e4d0', '#d9b84a', '#9a86b8', '#c4665a'];
+const BRANCH_TONES = [[1, 1, 1], [.7, .62, .54], [1.18, 1.12, 1.02], [.95, .76, .62]];
+const RES_BY_LOD = { near: 24, mid: 16, far: 6 };
+
+export function meshHeight(x, z, res) {
+  const step = SECTOR / res, i = Math.floor(x / step), j = Math.floor(z / step), u = x / step - i, v = z / step - j;
+  const h = (di, dj) => height((i + di) * step, (j + dj) * step);
+  if (u + v <= 1) { const a = h(0, 0); return a + (h(1, 0) - a) * u + (h(0, 1) - a) * v; }
+  const c = h(1, 1);
+  return c + (h(0, 1) - c) * (1 - u) + (h(1, 0) - c) * (1 - v);
+}
 // Ruido suave determinista para manchas orgÃ¡nicas
 const noise = (x, z) => {
   const i = Math.floor(x), j = Math.floor(z), u = (x - i) ** 2 * (3 - 2 * (x - i)), v = (z - j) ** 2 * (3 - 2 * (z - j));
@@ -113,10 +123,45 @@ export class WorldView {
     const tile = new THREE.Mesh(geo, this.ground); tile.receiveShadow = HD;
     return tile;
   }
-  resources(sx, sz) {
+  hidden(n) {
+    if (n.type !== 'rama_seca') return false;
+    for (const [ox, oz, hx, hz] of this.obstacles.values()) if (underFootprint(n, ox, oz, hx, hz)) return true;
+    return false;
+  }
+  branches(group, list, res) {
+    const { geos, material } = branchParts();
+    const byShape = geos.map(() => []);
+    for (const n of list) byShape[Math.floor(hash(Math.floor(n.x * 10), Math.floor(n.z * 10), 31) * geos.length) % geos.length].push(n);
+    const m = new THREE.Matrix4(), c = new THREE.Color(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+    const along = new THREE.Vector3(), normal = new THREE.Vector3(), side = new THREE.Vector3();
+    byShape.forEach((nodes, shape) => {
+      if (!nodes.length) return;
+      const inst = new THREE.InstancedMesh(geos[shape], material, nodes.length);
+      nodes.forEach((n, i) => {
+        const yaw = hash(Math.floor(n.z * 10), Math.floor(n.x * 10), 32) * Math.PI * 2;
+        const half = .5 * n.s, dx = Math.cos(yaw), dz = Math.sin(yaw);
+        const h0 = meshHeight(n.x - dx * half, n.z - dz * half, res), h1 = meshHeight(n.x + dx * half, n.z + dz * half, res);
+        along.set(dx * 2 * half, h1 - h0, dz * 2 * half).normalize();
+        const e = .35;
+        normal.set(meshHeight(n.x - e, n.z, res) - meshHeight(n.x + e, n.z, res), 2 * e,
+          meshHeight(n.x, n.z - e, res) - meshHeight(n.x, n.z + e, res)).normalize();
+        side.crossVectors(along, normal).normalize();
+        normal.crossVectors(side, along);
+        pos.set(n.x, Math.max(meshHeight(n.x, n.z, res), (h0 + h1) / 2) + .042 * n.s, n.z);
+        inst.setMatrixAt(i, m.makeBasis(along, normal, side).scale(sc.setScalar(n.s)).setPosition(pos));
+        inst.setColorAt(i, c.setRGB(...BRANCH_TONES[Math.floor(hash(i + shape, Math.floor(n.x), 33) * 4) % 4]));
+      });
+      inst.computeBoundingSphere();
+      inst.castShadow = inst.receiveShadow = HD;
+      inst.userData.branches = nodes.map(n => n.id);
+      group.add(inst);
+    });
+  }
+  resources(sx, sz, res = 24) {
     const group = new THREE.Group(), byType = {};
-    for (const n of sectorNodes(sx, sz)) if (!this.gone.has(n.id)) (byType[n.type] ??= []).push(n);
+    for (const n of sectorNodes(sx, sz)) if (!this.gone.has(n.id) && !this.hidden(n)) (byType[n.type] ??= []).push(n);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
+    if (byType.rama_seca) { this.branches(group, byType.rama_seca, res); delete byType.rama_seca; }
     for (const [type, list] of Object.entries(byType)) {
       for (const [geo, material, x, y, z] of nodeParts(type)) {
         const inst = new THREE.InstancedMesh(geo, material, list.length);
@@ -137,7 +182,8 @@ export class WorldView {
   grass(sx, sz) {
     const spots = [], flowers = [], x0 = sx * SECTOR, z0 = sz * SECTOR;
     const blocked = [...this.obstacles.values()].filter(([x, z]) => x > x0 - 4 && x < x0 + SECTOR + 4 && z > z0 - 4 && z < z0 + SECTOR + 4);
-    const free = (x, z) => Math.hypot(x, z) > SPAWN.r && !inChurch(x, z, 1.1) && !inBank(x, z, 1.1) && height(x, z) > WATER + .15
+    const branches = sectorNodes(sx, sz).filter(n => n.type === 'rama_seca' && !this.gone.has(n.id));
+    const free = (x, z) => !branches.some(n => (x - n.x) ** 2 + (z - n.z) ** 2 < .8) && Math.hypot(x, z) > SPAWN.r && !inChurch(x, z, 1.1) && !inBank(x, z, 1.1) && height(x, z) > WATER + .15
       && GREEN.includes(biome(x, z)) && !blocked.some(([ox, oz]) => (x - ox) ** 2 + (z - oz) ** 2 < 9);
     const add = (x, z, i, boost = 1) => {
       if (!free(x, z)) return;
@@ -188,10 +234,25 @@ export class WorldView {
     this.mobileVegetationScale = next;
     for (const [key, sector] of this.sectors) if (sector.grass) this.refreshGrass(key);
   }
-  addObstacle(id, x, z) { if (!this.obstacles.has(id)) { this.obstacles.set(id, [x, z]); this.dirty.add(`${sectorOf(x)},${sectorOf(z)}`); } }
+  addObstacle(id, x, z, hx = 0, hz = 0) {
+    if (this.obstacles.has(id)) return;
+    this.obstacles.set(id, [x, z, hx, hz]); this.dirty.add(`${sectorOf(x)},${sectorOf(z)}`);
+    this.refreshBranchesAt(x, z, hx, hz);
+  }
   removeObstacle(id) {
     const p = this.obstacles.get(id);
-    if (p) { this.obstacles.delete(id); this.dirty.add(`${sectorOf(p[0])},${sectorOf(p[1])}`); }
+    if (p) { this.obstacles.delete(id); this.dirty.add(`${sectorOf(p[0])},${sectorOf(p[1])}`); this.refreshBranchesAt(...p); }
+  }
+  refreshBranchesAt(x, z, hx, hz) {
+    for (const sx of new Set([sectorOf(x - hx - 1), sectorOf(x + hx + 1)])) for (const sz of new Set([sectorOf(z - hz - 1), sectorOf(z + hz + 1)])) {
+      if (sectorNodes(sx, sz).some(n => n.type === 'rama_seca' && underFootprint(n, x, z, hx, hz))) this.refreshResources(`${sx},${sz}`);
+    }
+  }
+  refreshResources(key) {
+    const s = this.sectors.get(key);
+    if (!s?.res) return;
+    this.scene.remove(s.res); s.res.children.forEach(c => c.dispose());
+    s.res = this.resources(s.sx, s.sz, RES_BY_LOD[s.lod]); this.scene.add(s.res);
   }
   refreshGrass(key) {
     const s = this.sectors.get(key);
@@ -224,9 +285,9 @@ export class WorldView {
       if (cur?.lod === lod || budget <= 0) continue;
       budget--;
       if (cur) this.disposeSector(cur);
-      const s = { lod, sx, sz, ground: this.terrain(sx, sz, lod === 'near' ? 24 : lod === 'mid' ? 16 : 6) };
+      const s = { lod, sx, sz, ground: this.terrain(sx, sz, RES_BY_LOD[lod]) };
       this.scene.add(s.ground);
-      if (lod !== 'far') { s.res = this.resources(sx, sz); this.scene.add(s.res); }
+      if (lod !== 'far') { s.res = this.resources(sx, sz, RES_BY_LOD[lod]); this.scene.add(s.res); }
       if (lod === 'near') { s.grass = this.grass(sx, sz); this.scene.add(s.grass); }
       this.sectors.set(key, s);
     }
@@ -246,8 +307,7 @@ export class WorldView {
     if (gone === this.gone.has(id)) return;
     gone ? this.gone.add(id) : this.gone.delete(id);
     const [sx, sz] = id.split(',');
-    const s = this.sectors.get(`${sx},${sz}`);
-    if (s?.res) { this.scene.remove(s.res); s.res.children.forEach(c => c.dispose()); s.res = this.resources(+sx, +sz); this.scene.add(s.res); }
+    this.refreshResources(`${sx},${sz}`);
     this.dirty.add(`${sx},${sz}`);
   }
 }

@@ -159,6 +159,19 @@ export function biome(x, z) {
 export const sectorOf = v => Math.floor(v / SECTOR);
 export const sectorKey = (x, z) => `${sectorOf(x)},${sectorOf(z)}`;
 
+export const BRANCHES = {
+  maxPerSector: 8,
+  minGap: 3.5,
+  chance: { bosque: .6, pantano: .4, pradera: .3, llanura: .18 },
+};
+const BRANCH_CLEARANCE = { arbol: 1.4, frutal: 1.4, piedrita: 1.3, hierba: 1.3, arbusto: 1.9, roca: 2.4, hierro: 2.4, cobre: 2.4, plata: 2.4, oro: 2.4 };
+function branchSpotClear(x, z, nodes) {
+  if (nodes.some(n => Math.hypot(n.x - x, n.z - z) < (n.type === 'rama_seca' ? BRANCHES.minGap : BRANCH_CLEARANCE[n.type] ?? 1.4))) return false;
+  if (CAVE_ROCKS.some(r => Math.hypot(r.x - x, r.z - z) < r.r + .9)) return false;
+  return Math.abs(height(x + .7, z) - height(x - .7, z)) < 1 && Math.abs(height(x, z + .7) - height(x, z - .7)) < 1;
+}
+export const underFootprint = (n, ox, oz, hx, hz) => Math.abs(n.x - ox) < hx + .5 && Math.abs(n.z - oz) < hz + .5;
+
 // Nodos de recursos de un sector: [{id,type,x,z,s}] (mismo resultado en cliente y servidor)
 const cache = new Map();
 export function sectorNodes(sx, sz) {
@@ -190,17 +203,19 @@ export function sectorNodes(sx, sz) {
       branchSites.push({ ...node, biome: b });
     }
   }
+  const roll = site => hash(Math.floor(site.x * 10), Math.floor(site.z * 10), 11);
+  branchSites.sort((a, b) => roll(a) - roll(b));
+  let branches = 0;
   for (const site of branchSites) {
+    if (branches >= BRANCHES.maxPerSector) break;
+    if (roll(site) >= BRANCHES.chance[site.biome]) continue;
     const nearTree = trees.some(tree => {
       const distance = Math.hypot(tree.x - site.x, tree.z - site.z);
       return distance >= 2.1 && distance <= 12.5;
     });
-    const chance = site.biome === 'bosque' ? 0.12
-      : site.biome === 'pantano' ? 0.08
-        : site.biome === 'pradera' ? 0.06 : 0.03;
-    if (!nearTree || hash(Math.floor(site.x * 10), Math.floor(site.z * 10), 11) >= chance) continue;
-    if (out.some(other => (other.x - site.x) ** 2 + (other.z - site.z) ** 2 < 1.96)) continue;
+    if (!nearTree || !branchSpotClear(site.x, site.z, out)) continue;
     out.push({ id: site.id, type: 'rama_seca', x: site.x, z: site.z, s: site.s });
+    branches++;
   }
   if (cache.size > 800) cache.clear();
   cache.set(key, out);

@@ -243,6 +243,15 @@ function drawBoat(g, hull, trim, sails = 0, extra = null) {
 }
 
 const DRAWERS = {
+  rama: g => {
+    for (const [color, extra] of [['#3a2210', 2.5], ['#96693c', 0]]) {
+      line(g, 7, 39, 25, 25, color, 5 + extra);
+      line(g, 25, 25, 41, 9, color, 3.5 + extra);
+      line(g, 21, 28, 18, 13, color, 2.5 + extra);
+      line(g, 29, 21, 41, 25, color, 2.5 + extra);
+    }
+    circle(g, 7, 39, 2.6, '#d5a874', '#4d2e16');
+  },
   madera: g => {
     for (const [x, y] of [[10, 26], [22, 26], [16, 16]]) {
       rrect(g, x, y, 18, 11, 4, '#8b5a2f', '#3a2210');

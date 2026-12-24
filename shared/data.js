@@ -53,8 +53,13 @@ export const TIER_NAMES = ['', 'Nivel 1 · Básico', 'Nivel 2 · Mejorado', 'Niv
 export const ITEMS = {
   madera: {
     n:'Madera', w:1, cat:'recurso', rarity:'comun', val:2,
-    desc:'Madera en bruto de árboles talados y ramas secas recogidas del suelo.',
+    desc:'Madera en bruto de árboles talados, o preparada a partir de ramas caídas.',
     use:'Construcción de refugios, muelles, puertas, herramientas y embarcaciones.',
+  },
+  rama: {
+    n:'Rama', w:.3, cat:'recurso', rarity:'comun', val:1,
+    desc:'Rama caída de un árbol, recogida del suelo a mano.',
+    use:'Juntar 2 para preparar 1 de Madera, o usar como leña en la fogata.',
   },
   piedra: {
     n:'Piedra', w:1, cat:'recurso', rarity:'comun', val:2,
@@ -845,6 +850,7 @@ export const FISH_TABLE = [
 // station: estructura cercana requerida.
 // prof/lvl: oficio principal exclusivo. reqProf/reqLvl: nivel de habilidad requerido (desbloqueo progresivo).
 export const RECIPES = {
+  madera: { in:{ rama:2 }, xp:'carpinteria' },
   // Cañas de pescar (5 niveles)
   cana:   { in:{ madera:3, cuerda:2 }, xp:'pesca' },
   cana_2: { in:{ tabla:3, cuerda:3, cuero:1 }, station:'taller', xp:'carpinteria', reqProf:'pesca', reqLvl:2 },
@@ -993,7 +999,7 @@ export const CROPS = {
 
 export const NODES = {
   piedrita:{ max:1, regen:300, give:{ piedra:1 }, tool:'mano', r:0, prof:'mineria' },
-  rama_seca:{ max:1, regen:1800, give:{ madera:1 }, tool:'mano', r:0, prof:'carpinteria' },
+  rama_seca:{ max:1, regen:1800, give:{ rama:1 }, tool:'mano', r:0, prof:'carpinteria' },
   arbol:{ max:6, regen:600, give:{ madera:2 }, tool:'arbol', needTool:true, r:.45, prof:'carpinteria' },
   frutal:{ max:5, regen:300, give:{ fruta:1 }, tool:'agricultura', r:.45, prof:'agricultura' },
   roca:{ max:6, regen:900, give:{ piedra:2 }, tool:'roca', needTool:true, r:.9, prof:'mineria' },
@@ -1037,7 +1043,7 @@ export function recipesUsingItem(id) {
 }
 
 // Fogatas: tiempos en segundos reales
-export const FIRE = { start: 180, max: 600, low: 60, dying: 20, fuel: { madera: 30, tabla: 60, fibra: 10 } };
+export const FIRE = { start: 180, max: 600, low: 60, dying: 20, fuel: { rama: 15, madera: 30, tabla: 60, fibra: 10 } };
 export const SICK = { resfrio: 'Resfriado', indigestion: 'Indigestión' };
 
 // Equipo de inspiración griega (guerra de Troya)

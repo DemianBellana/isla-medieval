@@ -313,7 +313,8 @@ function addStructure(s) {
     v = { mesh: M.structure(s.type) };
     scene.add(v.mesh);
     S.structures.set(s.id, v);
-    world.addObstacle(s.id, s.x, s.z);
+    const piece = PIECES[s.type], turned = s.rot % 2;
+    world.addObstacle(s.id, s.x, s.z, turned ? piece.hz : piece.hx, turned ? piece.hx : piece.hz);
   }
   Object.assign(v, s);
   if (s.fire) v.fireAt = performance.now();
@@ -564,10 +565,10 @@ function target() {
   for (const [pid, v] of S.players.entries()) consider('player', pid, v.tx, v.tz, 2.7, v);
   for (const v of S.structures.values()) consider('struct', v.id, v.x, v.z, 4.2, { s: v });
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
-    for (const n of sectorNodes(sectorOf(p.x) + i, sectorOf(p.z) + j)) if (!world.gone.has(n.id)) consider('node', n.id, n.x, n.z, 3, { type: n.type });
+    for (const n of sectorNodes(sectorOf(p.x) + i, sectorOf(p.z) + j)) if (!world.gone.has(n.id) && !world.hidden(n)) consider('node', n.id, n.x, n.z, 3, { type: n.type });
   return best;
 }
-const NODE_NAMES = { piedrita: 'Piedritas', rama_seca: 'Rama seca', arbol: 'Árbol', frutal: 'Árbol frutal', roca: 'Roca', hierro: 'Veta de hierro', cobre: 'Veta de cobre', plata: 'Veta de plata', oro: 'Veta de oro', arbusto: 'Arbusto', hierba: 'Hierba' };
+const NODE_NAMES = { piedrita: 'Piedritas', rama_seca: 'Rama caída', arbol: 'Árbol', frutal: 'Árbol frutal', roca: 'Roca', hierro: 'Veta de hierro', cobre: 'Veta de cobre', plata: 'Veta de plata', oro: 'Veta de oro', arbusto: 'Arbusto', hierba: 'Hierba' };
 const fireLeft = s => Math.max(0, s.fire.left - (s.fire.lit ? (performance.now() - s.fireAt) / 1000 : 0));
 function promptText(t) {
   if (S.placing) {
@@ -629,7 +630,7 @@ function interact(shift = false) {
   else if (t.kind === 'bag') { lastSwing = performance.now(); M.triggerAction(me, 'gather_ground'); fp.trigger('gather_ground'); send({ t: 'loot', id: t.id }); }
   else if (t.kind === 'node') {
     const eqTool = ITEMS[S.me?.equip]?.tool;
-    const isPlant = t.type === 'arbusto' || t.type === 'hierba' || t.type === 'frutal' || t.type === 'piedrita';
+    const isPlant = t.type === 'arbusto' || t.type === 'hierba' || t.type === 'frutal' || t.type === 'piedrita' || t.type === 'rama_seca';
     const isTree = t.type === 'arbol';
     const isRock = ['roca', 'hierro', 'cobre', 'plata', 'oro'].includes(t.type);
     const kind = isTree ? (eqTool === 'arbol' ? 'chop' : 'gather_manual')

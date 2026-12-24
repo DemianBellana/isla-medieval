@@ -13,6 +13,7 @@ import { initHandoffTable, issueHandoff, consumeHandoff } from './region-handoff
 const root = fileURLToPath(new URL('..', import.meta.url));
 loadServerEnv(root);
 const PORT = Number(process.env.PORT ?? 3000);
+const HOST = process.env.HOST;
 const MAX_PLAYERS = Number(process.env.MAX_PLAYERS ?? 60);
 const NAME = process.env.SERVER_NAME ?? 'Isla Primitiva';
 const REGION_ID = process.env.REGION_ID || null;
@@ -174,4 +175,9 @@ process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 process.on('SIGHUP', () => shutdown(0));
 process.on('uncaughtException', e => { console.error(e); shutdown(1); });
-http.listen(PORT, () => console.log(`${NAME} en http://localhost:${PORT}  (animales: ${game.store.animals.size})`));
+if (process.env.TEST_SHUTDOWN === '1' && process.send) {
+  process.on('message', message => { if (message === 'shutdown') shutdown(0); });
+}
+const onListen = () => console.log(`${NAME} en http://localhost:${PORT}  (animales: ${game.store.animals.size})`);
+if (HOST) http.listen(PORT, HOST, onListen);
+else http.listen(PORT, onListen);

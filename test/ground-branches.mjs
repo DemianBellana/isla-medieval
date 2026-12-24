@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb, Store } from '../server/db.js';
 import { Game } from '../server/game.js';
-import { biome, height, sectorNodes, SPAWN, TOWN_R, WATER } from '../shared/world.js';
-import { NODES } from '../shared/data.js';
+import { biome, height, sectorNodes, BRANCHES, CAVE_ROCKS, SPAWN, TOWN_R, WATER } from '../shared/world.js';
+import { NODES, ITEMS, RECIPES, FIRE } from '../shared/data.js';
+import { NPC_ECONOMY } from '../shared/npc-economy.js';
 
 let passed = 0;
 function ok(condition, message) {
@@ -37,9 +38,20 @@ try {
   `La rama aparece en terreno seco, fuera del pueblo y cerca de un árbol (${biome(branch.x, branch.z)})`);
   ok(clearOfOtherNodes && sectorNodes(sx, sz).find(node => node.id === branch.id).type === 'rama_seca',
     'La aparición es determinista y mantiene espacio libre respecto de otros nodos');
-  ok(NODES.rama_seca.max === 1 && NODES.rama_seca.give.madera === 1
+  let worst = 0, closest = Infinity, inRock = 0;
+  for (let i = -11; i <= 11; i++) for (let j = -11; j <= 11; j++) {
+    const list = sectorNodes(i, j).filter(node => node.type === 'rama_seca');
+    worst = Math.max(worst, list.length);
+    for (const a of list) {
+      for (const b of list) if (a !== b) closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z));
+      if (CAVE_ROCKS.some(r => Math.hypot(r.x - a.x, r.z - a.z) < r.r + .9)) inRock++;
+    }
+  }
+  ok(worst <= BRANCHES.maxPerSector && closest >= BRANCHES.minGap && inRock === 0,
+    `Respeta el tope por sector (${worst}), sin montones (${closest.toFixed(1)} m) ni ramas dentro de cuevas`);
+  ok(NODES.rama_seca.max === 1 && NODES.rama_seca.give.rama === 1 && !NODES.rama_seca.give.madera
     && NODES.rama_seca.tool === 'mano' && !NODES.rama_seca.needTool && NODES.rama_seca.regen >= 1800,
-  'Cada rama entrega una sola madera a mano y tiene regeneración limitada');
+  'Cada rama entrega una sola rama (no madera) a mano y tiene regeneración limitada');
 
   db = openDb(join(dir, 'branches.db'));
   const store = new Store(db);
@@ -49,24 +61,21 @@ try {
   const session = game.join(sock, 1501, character.id);
   const starterWood = character.inv.madera ?? 0;
   if (starterWood) game.take(character, { madera: starterWood }, { note: 'Preparación de prueba de rama seca' });
-  const woodBefore = character.inv.madera ?? 0;
-  const existingAssetIds = new Set(game.provInspectItem('player', character.id, 'madera').map(asset => asset.id));
+  const coinsBefore = character.coins;
+  const goldBefore = JSON.stringify([...game.store.listings.values()]);
   character.x = branch.x + 0.8;
   character.z = branch.z;
   character.y = height(character.x, character.z);
   character.energy = 100;
   session.cool.gather = 0;
   game.gather(session, { id: branch.id });
-  const woodAfter = character.inv.madera ?? 0;
-  const branchAssets = game.provInspectItem('player', character.id, 'madera');
-  const branchAsset = branchAssets.find(asset => !existingAssetIds.has(asset.id)
-    && asset.originKind === 'gather' && asset.originActorName === character.name
-    && asset.originBiome === biome(branch.x, branch.z));
-  const history = branchAsset && game.provGetAssetHistory(branchAsset.id);
-  ok(character.equip === null && woodAfter === woodBefore + 1 && game.gone.has(branch.id),
-    'Se recoge con las manos, suma exactamente una madera y agota el nodo');
-  ok(Boolean(branchAsset) && history?.events.some(event => event.note === 'Recolectado (rama_seca)'),
-    'La madera queda registrada en P1 con jugador, bioma y origen de rama seca');
+  const branchAsset = game.provInspectItem('player', character.id, 'rama')
+    .find(asset => asset.originKind === 'gather' && asset.originActorName === character.name
+      && asset.originBiome === biome(branch.x, branch.z));
+  ok(character.equip === null && character.inv.rama === 1 && !character.inv.madera && game.gone.has(branch.id),
+    'Se recoge con las manos, suma exactamente una rama, nada de madera, y agota el punto');
+  ok(Boolean(branchAsset) && game.provGetAssetHistory(branchAsset.id).events.some(event => event.note === 'Recolectado (rama_seca)'),
+    'La rama queda registrada en P1 con jugador, bioma y origen');
 
   const nodeState = store.nodes.get(branch.id);
   let duplicateRejected = false;
@@ -77,17 +86,39 @@ try {
   } catch (error) {
     duplicateRejected = /agotado/i.test(error.message);
   }
-  game.take(character, { madera: 1 }, { note: 'Consumo registrado de rama seca' });
-  const consumedHistory = game.provGetAssetHistory(branchAsset.id);
-  const consumed = consumedHistory?.status === 'consumed'
-    && consumedHistory.events.some(event => event.event_type === 'consumed' && event.note === 'Consumo registrado de rama seca');
   store.flush();
   const restarted = new Game(new Store(db), { noAnimals: true, fixedClock: true });
-  ok(duplicateRejected && (character.inv.madera ?? 0) === woodAfter - 1
+  ok(duplicateRejected && character.inv.rama === 1
     && nodeState?.left === 0 && nodeState.at === game.time + NODES.rama_seca.regen
     && restarted.gone.has(branch.id),
   'La extracción duplicada se rechaza y el agotamiento con su regeneración persiste al reiniciar');
-  ok(consumed, 'El consumo posterior de la madera queda registrado sobre el lote originado en la rama');
+
+  let shortRejected = false;
+  session.cool.craft = 0;
+  try { game.craft(session, { recipe: 'madera' }); } catch (error) { shortRejected = /Te faltan/.test(error.message); }
+  ok(shortRejected && character.inv.rama === 1 && !character.inv.madera, 'Con una sola rama no se puede preparar madera');
+
+  game.give(character, { rama: 2 }, { originKind: 'gather', actorKind: 'player', actorId: character.id, actorName: character.name, note: 'Preparación de prueba' });
+  session.cool.craft = 0;
+  game.craft(session, { recipe: 'madera' });
+  const plank = game.provInspectItem('player', character.id, 'madera').find(asset => asset.originKind === 'craft');
+  const used = game.provGetAssetHistory(branchAsset.id);
+  ok(RECIPES.madera.in.rama === 2 && character.inv.rama === 1 && character.inv.madera === 1
+    && used.status === 'consumed' && Boolean(plank),
+  '2 ramas → 1 madera: consume la rama original y la madera queda registrada como fabricada, sin duplicar');
+
+  game.structuresNear = () => [{ type: 'piso', x: branch.x, z: branch.z, rot: 0 }];
+  game.store.remove('nodes', branch.id); game.gone.delete(branch.id);
+  let coveredRejected = false;
+  character.energy = 100; session.cool.gather = 0;
+  try { game.gather(session, { id: branch.id }); } catch (error) { coveredRejected = /tapada/.test(error.message); }
+  delete game.structuresNear;
+  ok(coveredRejected && character.inv.rama === 1, 'Una rama tapada por una construcción no se puede recoger');
+
+  ok(character.coins === coinsBefore && JSON.stringify([...game.store.listings.values()]) === goldBefore
+    && !Object.values(NPC_ECONOMY).some(eco => (eco.buys ?? []).some(rule => rule.item === 'rama'))
+    && ITEMS.rama.val < ITEMS.madera.val && FIRE.fuel.rama * RECIPES.madera.in.rama <= FIRE.fuel.madera,
+  'No genera oro: ningún NPC compra ramas y la conversión no crea valor');
   const provenance = game.auditProvenance();
   ok(provenance.ok && provenance.mismatches.length === 0,
     'La recolección de ramas conserva el balance de procedencia P1');
