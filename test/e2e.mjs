@@ -166,6 +166,17 @@ place(c, 80, 0); place(d, 80, -2); d.hp = 1; again(s1); c.energy = 100; g.attack
 ok(d.dead && store.bags.size === 1 && !Object.keys(d.inv).length, 'muerte: el inventario cae en una bolsa');
 g.respawn(s2);
 ok(!d.dead && d.hp === 100, 'reaparición');
+assert.equal(g.online.get(d.id), s2, 'la reaparición conserva una sola sesión del personaje');
+const respawnPacket = s2.ws.log.filter(m => m.t === 'teleport').at(-1);
+assert.equal(respawnPacket.yaw, d.yaw, 'la reaparición sincroniza la orientación del servidor');
+assert.equal(respawnPacket.pitch, 0, 'la cámara vuelve a una inclinación estable');
+d.hp = 1;
+g.damage(d, 1, 'prueba de muerte repetida', true);
+ok(d.dead, 'una segunda muerte vuelve a activar el estado muerto');
+g.respawn(s2);
+ok(!d.dead && d.hp === 100 && g.online.get(d.id) === s2, 'muerte repetida permite reaparecer sin duplicar el personaje');
+g.input(s2, { seq: 1, dt: 1 / 30, f: 1, s: 0, yaw: d.yaw, pitch: 0 });
+ok(Math.hypot(d.x - respawnPacket.x, d.z - respawnPacket.z) > 0, 'el personaje vuelve a aceptar movimiento tras reaparecer');
 
 c.hunger = 0; c.hp = 50; g.survival(s1, 5);
 ok(c.hp < 50, 'el hambre quita vida'); c.hunger = 100;

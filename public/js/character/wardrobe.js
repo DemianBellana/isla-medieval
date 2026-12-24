@@ -52,7 +52,7 @@ export function createWardrobe(S, send, apply) {
       if (open) return close();
       if (!S.me) return;
       if (!renderer) setup();
-      document.exitPointerLock();
+      document.exitPointerLock?.();
       look = sanitizeLook(S.me.look);
       if (!doll || doll.userData.color !== S.color) {
         if (doll) scene.remove(doll);

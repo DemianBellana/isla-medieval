@@ -25,8 +25,56 @@ html.touch #menubar { display: none !important }
 html.touch #menubar.m-open { display: flex !important; flex-wrap: wrap; justify-content: center; position: fixed; inset: 52px 12% auto; gap: 6px; z-index: 34 }
 html.touch #menubar button { min-height: 44px }
 html.touch #chatbox, html.touch #log { display: none }
-html.touch.m-chat #chatbox { display: block; left: 8px; bottom: auto; top: 40%; width: 260px; max-width: 45vw; z-index: 33 }
-html.touch.m-chat #log { display: block }
+html.touch.m-chat #chatbox {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  left: calc(8px + env(safe-area-inset-left));
+  right: calc(8px + env(safe-area-inset-right));
+  top: calc(var(--m-vv-top, 0px) + 8px + env(safe-area-inset-top));
+  bottom: auto;
+  width: min(440px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width: none;
+  height: min(42dvh, 320px, calc(var(--m-vv-height, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  max-height: calc(var(--m-vv-height, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height: 120px;
+  padding: 6px;
+  background: #100d0aeF;
+  border: 1px solid #c9ab71;
+  border-radius: 6px;
+  box-shadow: 0 8px 26px #000b;
+  z-index: 36;
+  pointer-events: auto;
+}
+html.touch.m-chat #chat-mobile-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 2px 4px 6px; color: #f0d9a8 }
+html.touch.m-chat #chat-minimize { min-width: 44px; min-height: 40px; padding: 4px 10px }
+html.touch.m-chat #log {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 6px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  pointer-events: auto;
+}
+html.touch.m-chat #log > div { flex: 0 0 auto; white-space: pre-wrap; overflow-wrap: anywhere }
+html.touch.m-chat #log .sys { color: #9fd0ff; border-left: 2px solid #5594bd; padding-left: 5px }
+html.touch.m-chat #log .pm { color: #e4b7ff; border-left: 2px solid #a369bd; padding-left: 5px }
+html.touch.m-chat #chat-mobile-head, html.touch.m-chat #chatform { pointer-events: auto }
+html.touch.m-chat #chatform { display: flex; gap: 6px; align-items: stretch; margin-top: 6px }
+html.touch.m-chat #chatin { flex: 1; min-width: 0; min-height: 44px; padding: 8px; font-size: 16px; touch-action: manipulation }
+html.touch.m-chat #chatsend { display: block; min-width: 72px; min-height: 44px; padding: 6px 10px; font-size: 14px }
+html.touch.m-panel.m-chat #chatbox, html.touch.m-dead #chatbox { display: none }
+html.touch.m-panel #m-rotate, html.touch.m-dead #m-rotate { display: none }
+html.touch.m-dead #m-root, html.touch.m-dead #bottomhud, html.touch.m-dead #menubar { display: none }
 html.touch #vitals { left: calc(8px + env(safe-area-inset-left)); top: calc(6px + env(safe-area-inset-top)); transform: scale(.72); transform-origin: left top }
 html.touch #info { display: none }
 html.touch #minimap { right: calc(8px + env(safe-area-inset-right)); top: calc(52px + env(safe-area-inset-top)); width: 92px; height: 92px }
@@ -42,7 +90,7 @@ html.touch.m-panel #m-close { display: block }
 
 html.touch #m-rotate { display: none }
 @media (orientation: portrait) {
-  html.touch.m-playing #m-rotate { display: grid; place-items: center; position: fixed; inset: 0; z-index: 2000; background: #120d08f2; color: #f0d9a8; font-size: 20px; text-align: center; padding: 30px }
+  html.touch.m-playing:not(.m-panel):not(.m-dead) #m-rotate { display: grid; place-items: center; position: fixed; inset: 0; z-index: 2000; background: #120d08f2; color: #f0d9a8; font-size: 20px; text-align: center; padding: 30px }
 }
 
 /* ubicación sin superposiciones */
@@ -105,7 +153,6 @@ html.touch #notes { top: calc(100px + env(safe-area-inset-top)); width: min(460p
 html.touch #goldtoast { top: calc(60px + clamp(78px, 11vw, 100px) + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); max-width: 44vw }
 html.touch .gtoast { padding: 4px 7px; font-size: 11px }
 html.touch #chatbox { width: min(260px, 68vw); max-width: 68vw; left: calc(8px + env(safe-area-inset-left)) }
-html.touch.m-chat #chatbox { width: min(260px, 68vw); max-width: 68vw }
 html.touch #log { max-height: 100px; font-size: 12px }
 html.touch #chatin, html.touch #panel input, html.touch #panel select, html.touch #panel textarea { font-size: 16px }
 html.touch #panel { padding: 8px; gap: 6px }

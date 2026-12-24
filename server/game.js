@@ -554,9 +554,9 @@ export class Game {
     c.buffs = [];
     const v = this.maxVitals(c);
     Object.assign(c, { x, z, y: bed ? bed.y + 0.3 : height(x, z), vy: 0, dead: false, sick: null, chill: 0, hp: v.maxHp, hunger: 60, thirst: 60, energy: v.maxEnergy, lastHit: -99 });
-    sess.anim = 0;
+    sess.anim = 0; sess.pitch = 0; sess.bowDraw = 0; sess.blocking = false;
     this.store.save('characters', c);
-    this.send(sess, { t: 'teleport', x: c.x, y: c.y, z: c.z });
+    this.send(sess, { t: 'teleport', x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: sess.pitch });
     this.near(c.x, c.z, { t: 'swing', id: c.id, kind: 'respawn' });
     this.status(sess);
     this.subscribe(sess);

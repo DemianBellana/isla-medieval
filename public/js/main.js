@@ -356,6 +356,7 @@ const handlers = {
   },
   welcome(m) {
     resetWorld();
+    document.documentElement.classList.remove('m-dead');
     Object.assign(S, { color: m.color, id: m.id, time: m.time, day: m.day ?? TIME_CONFIG.DAY_SECONDS, weather: unpackWeather(m.weather), yaw: m.yaw, playing: true, dead: false });
     Object.assign(S.pos, { x: m.x, y: m.y, z: m.z, vy: 0, ground: true });
     const body = M.humanoid(m.color, m.look);
@@ -442,8 +443,13 @@ const handlers = {
     if (m.npcs) npcView.sync(m.npcs);
   },
   teleport(m) {
-    Object.assign(S.pos, { x: m.x, y: m.y, z: m.z, vy: 0 });
-    S.pending.length = 0; S.dead = false;
+    Object.assign(S.pos, { x: m.x, y: m.y, z: m.z, vy: 0, ground: true });
+    S.pending.length = 0;
+    S.keys.clear(); S.blocking = false; S.touchMove = null; S.sitting = false;
+    S.boat = null; S.cart = null; S.mount = null; S.dead = false;
+    document.documentElement.classList.remove('m-dead');
+    if (Number.isFinite(m.yaw)) S.yaw = m.yaw;
+    if (Number.isFinite(m.pitch)) S.pitch = m.pitch;
     M.triggerAction(me, 'respawn'); fp.trigger('respawn');
     $('#dead').classList.add('hidden');
   },
@@ -465,7 +471,15 @@ const handlers = {
   provenance(m) {
     ui.onProvenance(m);
   },
-  dead(m) { S.dead = true; S.sitting = false; ui.close(); wardrobe.close(); diabloInv.close(false); document.exitPointerLock(); $('#cause').textContent = m.cause ? 'Causa: ' + m.cause : ''; $('#dead').classList.remove('hidden'); },
+  dead(m) {
+    S.dead = true; S.sitting = false; S.keys.clear(); S.pending.length = 0;
+    S.blocking = false; S.touchMove = null;
+    ui.close(); ui.closeProvenance(); wardrobe.close(); diabloInv.close(false);
+    if (TOUCH) document.documentElement.classList.add('m-dead');
+    document.exitPointerLock?.();
+    $('#cause').textContent = m.cause ? 'Causa: ' + m.cause : '';
+    $('#dead').classList.remove('hidden');
+  },
   hurt(m) {
     const h = $('#hurt'); h.style.opacity = m?.blocked ? .18 : .5; setTimeout(() => (h.style.opacity = 0), 150);
     const kind = m?.blocked ? 'blockHit' : 'hurt';
@@ -646,7 +660,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (typing()) { if (e.key === 'Escape') document.activeElement.blur(); return; }
-  if (e.code === 'Enter') { e.preventDefault(); document.exitPointerLock(); $('#chatin').focus(); return; }
+  if (e.code === 'Enter') { e.preventDefault(); document.exitPointerLock?.(); $('#chatin').focus(); return; }
   if (e.code === 'Escape') { if (S.placing) { scene.remove(ghost); S.placing = null; } if (fishing.active) send({ t: 'fish', op: 'cancel' }); ui.closeProvenance(); ui.close(); wardrobe.close(); diabloInv.close(false); return; }
   if (S.dead) return;
   if (['Space', 'Tab'].includes(e.code) || (e.ctrlKey && !e.shiftKey && /^(Key[WASDRPFGHEQXTZBMKONVIC]|Digit[1-9])$/.test(e.code))) e.preventDefault();
@@ -749,7 +763,7 @@ addEventListener('mousemove', e => {
   S.yaw -= e.movementX * S.cfg.sens * .001;
   S.pitch = Math.max(-1.3, Math.min(1.2, S.pitch - e.movementY * S.cfg.sens * .001));
 });
-$('#chatform').onsubmit = e => { e.preventDefault(); const i = $('#chatin'); if (i.value.trim()) send({ t: 'chat', text: i.value }); i.value = ''; i.blur(); };
+$('#chatform').onsubmit = e => { e.preventDefault(); const i = $('#chatin'); if (i.value.trim()) send({ t: 'chat', text: i.value }); i.value = ''; if (!TOUCH) i.blur(); };
 
 // Entradas a 30 Hz con predicción local
 setInterval(() => {

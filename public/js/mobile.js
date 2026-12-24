@@ -92,12 +92,20 @@ export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/mobile.css' }));
   document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,viewport-fit=cover';
   let viewportFrame = 0;
+  const updateViewportMetrics = () => {
+    const viewport = window.visualViewport;
+    document.documentElement.style.setProperty('--m-vv-height', `${Math.round(viewport?.height ?? innerHeight)}px`);
+    document.documentElement.style.setProperty('--m-vv-top', `${Math.round(viewport?.offsetTop ?? 0)}px`);
+  };
   const syncMobileViewport = () => {
+    updateViewportMetrics();
     cancelAnimationFrame(viewportFrame);
     viewportFrame = requestAnimationFrame(() => applyConfig());
   };
+  updateViewportMetrics();
   addEventListener('orientationchange', syncMobileViewport, { passive: true });
   window.visualViewport?.addEventListener('resize', syncMobileViewport, { passive: true });
+  window.visualViewport?.addEventListener('scroll', updateViewportMetrics, { passive: true });
   document.addEventListener('fullscreenchange', syncMobileViewport);
 
   const zoomExempt = target => target?.closest?.('#panel, #diablo-inv, input, textarea, select, [contenteditable="true"]');
@@ -288,6 +296,26 @@ export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
     applyConfig();
   }));
   menubar().addEventListener('click', () => menubar().classList.remove('m-open'));
+  const chatToggle = button(top, 'm-chat-toggle', '💬', tap(() => {
+    const isOpen = document.documentElement.classList.toggle('m-chat');
+    chatToggle.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) requestAnimationFrame(() => {
+      const log = document.querySelector('#log');
+      log.scrollTop = log.scrollHeight;
+    });
+    else document.querySelector('#chatin').blur();
+  }));
+  chatToggle.title = 'Abrir o minimizar chat';
+  chatToggle.setAttribute('aria-label', chatToggle.title);
+  chatToggle.setAttribute('aria-expanded', 'false');
+  document.querySelector('#chat-mobile-head').hidden = false;
+  document.querySelector('#chatsend').hidden = false;
+  const minimizeChat = () => {
+    document.documentElement.classList.remove('m-chat');
+    document.querySelector('#chatin').blur();
+    chatToggle.setAttribute('aria-expanded', 'false');
+  };
+  releases.push(drag(document.querySelector('#chat-minimize'), { start: minimizeChat }));
 
   const close = Object.assign(document.createElement('button'), { type: 'button', id: 'm-close', textContent: '✕' });
   close.onclick = () => { document.activeElement?.blur(); key('keydown', 'Escape'); key('keyup', 'Escape'); };
@@ -297,7 +325,11 @@ export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
   let wasOpen = false;
   setInterval(() => {
     const open = !hud.classList.contains('hidden') && isPanelOpen();
-    if (open && !wasOpen) { releases.forEach(r => r()); more.classList.add('hidden'); }
+    if (open && !wasOpen) {
+      releases.forEach(r => r());
+      more.classList.add('hidden');
+      if (document.activeElement?.id === 'chatin') document.activeElement.blur();
+    }
     document.documentElement.classList.toggle('m-panel', open);
     document.documentElement.classList.toggle('m-playing', !!S.playing);
     wasOpen = open;

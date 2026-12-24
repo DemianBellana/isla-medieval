@@ -536,7 +536,7 @@ export function createDiabloInventory(S, send, hooks = {}) {
 
   function show() {
     if (!S.me) return;
-    document.exitPointerLock();
+    document.exitPointerLock?.();
     open = true;
     lastGearSnap = { ...(S.me.gear ?? {}) };
     overlay.classList.remove('hidden');

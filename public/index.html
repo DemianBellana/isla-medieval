@@ -125,7 +125,14 @@
     </div>
   </div>
 
-  <div id="chatbox"><div id="log"></div><form id="chatform"><input id="chatin" maxlength="200" placeholder="Enter para chatear · /w nombre mensaje" autocomplete="off"></form></div>
+  <div id="chatbox">
+    <div id="chat-mobile-head" hidden><span>Chat</span><button id="chat-minimize" type="button" aria-label="Minimizar chat">—</button></div>
+    <div id="log" aria-live="polite" aria-relevant="additions"></div>
+    <form id="chatform">
+      <input id="chatin" maxlength="200" placeholder="Enter para chatear · /w nombre mensaje" autocomplete="off">
+      <button id="chatsend" type="submit" aria-label="Enviar mensaje" hidden>Enviar</button>
+    </form>
+  </div>
   <div id="menubar"></div>
   <div id="hurt"></div>
   <div id="panel" class="box hidden"></div>

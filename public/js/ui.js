@@ -323,8 +323,11 @@ export function createUI(S, send, actions) {
   }
   function chat(m) {
     const line = el('div', { className: m.to ? 'pm' : m.from ? '' : 'sys', textContent: m.to ? `[privado] ${m.from} → ${m.to}: ${m.text}` : m.from ? `${m.from}: ${m.text}` : m.text });
-    $('#log').append(line);
-    while ($('#log').children.length > 40) $('#log').firstChild.remove();
+    const log = $('#log');
+    const followLatest = actions.isMobile && log.scrollHeight - log.clientHeight - log.scrollTop < 24;
+    log.append(line);
+    while (log.children.length > 40) log.firstChild.remove();
+    if (followLatest) log.scrollTop = log.scrollHeight;
   }
 
   // ---------- Esquina superior izquierda: Vida, Energía, Supervivencia y Buffs de comida ----------
@@ -579,7 +582,7 @@ export function createUI(S, send, actions) {
     current = { name, data };
     panel.classList.add('hidden');
     panel.classList.remove('hidden');
-    document.exitPointerLock();
+    document.exitPointerLock?.();
     render();
   }
   function toggle(name) {
