@@ -437,6 +437,10 @@ console.log('Equipamiento 9 ranuras e inventario Diablo');
   place(bc, 0, 2);
   eqg.checkGuards(b);
   ok(bc.bounty === 0 && bc.coins === bCoinsBeforeGuard - bountyBeforeGuard, 'la Guardia de la Plaza intercepta y confisca la multa al criminal');
+  bc.coins = 0; bc.bounty = 25; bc.hp = 60; delete b.guardAt;
+  const hpBeforeUnpaidFine = bc.hp;
+  eqg.checkGuards(b);
+  ok(bc.hp === hpBeforeUnpaidFine && bc.bounty === 25, 'la Guardia busca al ladrón con multa impaga sin quitarle vida');
 
   // Carreta: alineación al enganchar, distancia exacta adelante y en reversa, sincronización de puller
   place(ac, 35, 35);

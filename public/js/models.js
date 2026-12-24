@@ -5,6 +5,7 @@ import { createRiggedHumanoid, applyTool, applyEquipment } from './character/rig
 import { updateHumanoidAnimation, triggerAction, ANIM } from './character/animator.js';
 import { buildAnimal } from './animals.js';
 import { createFirstPersonRig } from './character/first-person.js';
+import { TOUCH } from './mobile.js';
 
 const saved = () => { try { return localStorage.getItem('estilo'); } catch { return null; } };
 export const HD = saved() !== 'ps1';      // estilo realista (predeterminado) o PS1
@@ -30,9 +31,15 @@ function ps1(mat) {
 }
 
 const textures = {};
+const textureDefinitions = new Map();
+let mobileTextureSize = 256;
+let textureUpdateRevision = 0;
 export function texture(name, base, spread, pattern) {
   if (textures[name]) return textures[name];
-  if (HD) return (textures[name] = fineTexture(base, spread, pattern));
+  if (HD) {
+    textureDefinitions.set(name, { base: [...base], spread, pattern });
+    return (textures[name] = fineTexture(base, spread, pattern, mobileTextureSize));
+  }
   const cv = document.createElement('canvas'); cv.width = cv.height = 32;
   const g = cv.getContext('2d');
   for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
@@ -49,9 +56,32 @@ export function texture(name, base, spread, pattern) {
   return (textures[name] = t);
 }
 
+export function setMobileTextureQuality(size) {
+  if (!TOUCH) return;
+  const nextSize = [128, 192, 256].includes(size) ? size : 256;
+  if (nextSize === mobileTextureSize) return;
+  mobileTextureSize = nextSize;
+  const revision = ++textureUpdateRevision;
+  const pending = [...textureDefinitions.entries()];
+  let index = 0;
+  const updateNext = () => {
+    if (revision !== textureUpdateRevision || index >= pending.length) return;
+    const [name, definition] = pending[index++];
+    const existing = textures[name];
+    if (existing) {
+      const replacement = fineTexture(definition.base, definition.spread, definition.pattern, nextSize);
+      existing.image = replacement.image;
+      existing.needsUpdate = true;
+      replacement.dispose();
+    }
+    if (index < pending.length) setTimeout(updateNext, 0);
+  };
+  updateNext();
+}
+
 // Texturas detalladas: ruido en varias escalas, con filtrado suave
-function fineTexture(base, spread, pattern) {
-  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+function fineTexture(base, spread, pattern, size = 256) {
+  const N = size, cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d'), img = g.createImageData(N, N);
   const rnd = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
   const noise = (x, y, cells) => {
@@ -140,6 +170,12 @@ export function nodeParts(type) {
     const trunk = (h, a, b) => [cylG(a, b, h, 10), bark(), 0, h / 2, 0];
     if (type === 'arbol') return [trunk(4.2, .14, .36), [crown(1.9, 3.6, 130, 1), (seasonalMats.tree ??= foliage('#5d7a33', 'tree')), 0, 4.4, 0]];
     if (type === 'frutal') return [trunk(2, .15, .3), [crown(1.7, 1.8, 90, 2), (seasonalMats.fruit ??= foliage('#6f8f3a', 'fruit')), 0, 2.8, 0], [ico(.13), mat('#c9372a'), .9, 2.3, .9], [ico(.13), mat('#c9372a'), -1.1, 2.7, .5], [ico(.13), mat('#d98a2b'), .2, 2.1, -1.3]];
+    if (type === 'rama_seca') {
+      const stickX = cached('dry-stick-x', () => new THREE.CylinderGeometry(.025, .045, .72, 5).rotateZ(Math.PI / 2));
+      const stickZ = cached('dry-stick-z', () => new THREE.CylinderGeometry(.015, .03, .4, 5).rotateX(Math.PI / 2));
+      const deadwood = mat('#ffffff', { map: texture('drywood', [146, 118, 80], 25, 'bark') });
+      return [[stickX, deadwood, 0, .04, 0], [stickZ, deadwood, .04, .035, .08]];
+    }
     if (type === 'piedrita') return [[rockG(.2), stone(), 0, .09, 0], [rockG(.13), stone(), .32, .06, .14], [rockG(.1), stone(), -.22, .05, .25]];
     if (type === 'arbusto') return [[crown(.75, .8, 30, 3), (seasonalMats.bush ??= foliage('#587535', 'bush')), 0, .5, 0], [ico(.09), mat('#6b3a9c'), .45, .7, .35], [ico(.09), mat('#6b3a9c'), -.4, .85, .3]];
     if (type === 'hierba') return [[tuft().geo, tuft().mat, 0, 0, 0], [tuft().geo, tuft().mat, .35, 0, .25], [tuft().geo, tuft().mat, -.3, 0, -.2]];
@@ -150,6 +186,12 @@ export function nodeParts(type) {
     if (type === 'oro') return [[rockG(1), mat('#ffffff', { map: texture('ore_au', [74, 68, 58], 55) }), 0, .35, 0], [rockG(.28), mat('#f2c238', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), .6, .82, .32], [rockG(.22), mat('#ffd452', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), -.48, .9, -.4], [rockG(.18), mat('#f2c238', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), .1, 1.05, -.25]];
   }
   switch (type) {
+    case 'rama_seca': {
+      const stickX = cached('dry-stick-x', () => new THREE.CylinderGeometry(.025, .045, .72, 5).rotateZ(Math.PI / 2));
+      const stickZ = cached('dry-stick-z', () => new THREE.CylinderGeometry(.015, .03, .4, 5).rotateX(Math.PI / 2));
+      const deadwood = mat('#8a6843');
+      return [[stickX, deadwood, 0, .04, 0], [stickZ, deadwood, .04, .035, .08]];
+    }
     case 'piedrita': return [[ico(.2), stone(), 0, .09, 0], [ico(.13), stone(), .32, .06, .14], [ico(.1), stone(), -.22, .05, .25]];
     case 'arbol': return [[cylG(.2, .34, 2.4), bark(), 0, 1.2, 0], [coneG(1.7, 2.4), (seasonalMats.ps1Leaf ??= leaf()), 0, 3, 0], [coneG(1.2, 2), (seasonalMats.ps1Leaf ??= leaf()), 0, 4.3, 0]];
     case 'frutal': return [[cylG(.18, .3, 1.8), bark(), 0, .9, 0], [ico(1.4), (seasonalMats.ps1Leaf ??= leaf()), 0, 2.6, 0], [ico(.16), mat('#d8402f'), .9, 2.2, .8], [ico(.16), mat('#d8402f'), -1, 2.7, .6], [ico(.16), mat('#e8962f'), .2, 2.1, -1.2]];

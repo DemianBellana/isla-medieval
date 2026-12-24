@@ -25,7 +25,10 @@ import { createCombatFX } from './combat-fx.js';
 import { createAnimalBars } from './animal-bars.js';
 import { createStartScreen } from './start-screen.js';
 import { createCelestialClock } from './celestial-clock.js';
-import { TOUCH, quality, initTouch } from './mobile.js';
+import {
+  TOUCH, quality, mobileQualityMode, recommendedMobileQuality, mobileResolutionScale,
+  configureMobileQuality, setMobileQualityMode, observeMobilePerformance, initTouch,
+} from './mobile.js';
 import { createParcelHighlight } from './parcel-highlight.js';
 import { buildCityWorkshops, createNpcView } from './npcs.js';
 
@@ -43,6 +46,10 @@ const S = {
 // ---------- render ----------
 const canvas = $('#game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: M.HD && !TOUCH, powerPreference: 'high-performance' });
+if (TOUCH) {
+  configureMobileQuality(renderer);
+  M.setMobileTextureQuality(quality().textureSize);
+}
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8fb8d8');
 scene.fog = new THREE.Fog('#8fb8d8', 40, 190);
@@ -104,19 +111,42 @@ const celestialClock = createCelestialClock();
 const retro = createRetro(renderer);
 const fp = M.createFirstPerson();
 const cam = createCameraController(S.cfg);
+let combatFx;
 function applyConfig() {
   const ratio = M.HD || S.cfg.wide ? innerWidth / innerHeight : 4 / 3;
-  const h = M.HD ? Math.round(Math.min(innerHeight * devicePixelRatio, TOUCH ? quality().maxH : 1080) * S.cfg.scale) : S.cfg.res, w = Math.round(h * ratio);
+  const profile = TOUCH ? quality() : null;
+  const baseHeight = Math.min(innerHeight * devicePixelRatio, TOUCH ? profile.maxH : 1080) * S.cfg.scale;
+  const h = M.HD
+    ? Math.round(TOUCH ? baseHeight * profile.renderScale * mobileResolutionScale() : baseHeight)
+    : TOUCH ? Math.round(Math.min(S.cfg.res, profile.maxH) * profile.renderScale * mobileResolutionScale()) : S.cfg.res;
+  const w = Math.round(h * ratio);
   const boxW = Math.min(innerWidth, innerHeight * ratio), boxH = boxW / ratio;   // 4:3 con bandas negras
   for (const node of [canvas, $('#labels')]) node.style.cssText = `position:fixed;left:${(innerWidth - boxW) / 2}px;top:${(innerHeight - boxH) / 2}px;width:${boxW}px;height:${boxH}px`;
   renderer.setSize(w, h, false);
   retro.setSize(w, h);
   retro.uniforms.dither.value = S.cfg.dither;
   M.affine.value = S.cfg.affine;
-  sun.castShadow = M.HD && !!S.cfg.shadows && (!TOUCH || quality().shadows);
+  if (TOUCH) {
+    M.setMobileTextureQuality(profile.textureSize);
+    const shadows = M.HD && !!S.cfg.shadows && profile.shadows;
+    renderer.shadowMap.enabled = shadows;
+    sun.castShadow = shadows;
+    if (M.HD) {
+      const mapSize = Math.min(profile.shadowMapSize, renderer.capabilities.maxTextureSize);
+      if (sun.shadow.mapSize.x !== mapSize || sun.shadow.mapSize.y !== mapSize) {
+        sun.shadow.mapSize.set(mapSize, mapSize);
+        sun.shadow.needsUpdate = true;
+      }
+    }
+    world.setMobileVegetation(profile.vegetation);
+    weather.setMobileParticleScale(profile.particles);
+    combatFx?.setMobileParticleScale(profile.particles);
+  } else {
+    sun.castShadow = M.HD && !!S.cfg.shadows;
+  }
   camera.aspect = w / h; camera.updateProjectionMatrix();
   fp.setAspect(w / h);
-  const view = TOUCH ? Math.min(S.cfg.view, quality().view) : S.cfg.view;
+  const view = TOUCH ? Math.max(1, Math.min(5, S.cfg.view + profile.view - 3)) : S.cfg.view;
   world.radius = view;
   M.jitter.value = S.cfg.jitter;
   baseFogFar = M.HD ? 75 * view + 40 : 32 * view + 20;
@@ -133,7 +163,8 @@ let ghost = null, ghostMat = null;
 
 // ---------- red ----------
 const audio = createAudioBridge(S);
-const combatFx = createCombatFX(scene);
+combatFx = createCombatFX(scene);
+if (TOUCH) combatFx.setMobileParticleScale(quality().particles);
 const animalBars = createAnimalBars($('#labels'));
 const workshops = buildCityWorkshops(scene);
 const npcView = createNpcView(scene, $('#labels'));
@@ -171,6 +202,10 @@ const ui = createUI(S, send, {
   getParcelAuto: () => parcelHighlight.autoNearby,
   setParcelAuto: v => parcelHighlight.setAutoNearby(v),
   quit() { leaveGame(); showOnly('chars'); },
+  isMobile: TOUCH,
+  mobileQualityMode,
+  recommendedMobileQuality,
+  setMobileQualityMode(mode) { setMobileQualityMode(mode); applyConfig(); },
 });
 const fishing = createFishingController(scene, send, ui.note);
 const netView = createNetView(scene);
@@ -518,7 +553,7 @@ function target() {
     for (const n of sectorNodes(sectorOf(p.x) + i, sectorOf(p.z) + j)) if (!world.gone.has(n.id)) consider('node', n.id, n.x, n.z, 3, { type: n.type });
   return best;
 }
-const NODE_NAMES = { piedrita: 'Piedritas', arbol: 'Árbol', frutal: 'Árbol frutal', roca: 'Roca', hierro: 'Veta de hierro', cobre: 'Veta de cobre', plata: 'Veta de plata', oro: 'Veta de oro', arbusto: 'Arbusto', hierba: 'Hierba' };
+const NODE_NAMES = { piedrita: 'Piedritas', rama_seca: 'Rama seca', arbol: 'Árbol', frutal: 'Árbol frutal', roca: 'Roca', hierro: 'Veta de hierro', cobre: 'Veta de cobre', plata: 'Veta de plata', oro: 'Veta de oro', arbusto: 'Arbusto', hierba: 'Hierba' };
 const fireLeft = s => Math.max(0, s.fire.left - (s.fire.lit ? (performance.now() - s.fireAt) / 1000 : 0));
 function promptText(t) {
   if (S.placing) {
@@ -753,6 +788,13 @@ let lastT = performance.now(), fps = 60, lodTick = 0;
 renderer.setAnimationLoop(now => {
   const dt = Math.min(.1, (now - lastT) / 1000), t = now / 1000, k = Math.min(1, dt * 12);
   lastT = now; fps += (1 / Math.max(dt, .001) - fps) * .05;
+  if (TOUCH) {
+    const adjustment = observeMobilePerformance(fps, now);
+    if (adjustment) {
+      applyConfig();
+      document.dispatchEvent(new CustomEvent('mobilequalityadjustment', { detail: adjustment }));
+    }
+  }
   S.time += dt;
   const p = S.playing ? S.pos : { x: Math.cos(t * .05) * 30, y: 8, z: Math.sin(t * .05) * 30 };
   world.update(p.x, p.z, t);
@@ -1122,4 +1164,4 @@ renderer.setAnimationLoop(now => {
 });
 initTouch({ S, canvas, applyConfig, isPanelOpen: () => diabloInv.open || !!wardrobe.open || !document.querySelector('#panel').classList.contains('hidden') });
 serverUrlsReady.then(() => connect(defaultServerUrl));
-if (location.hash === '#debug') window.__game = { S, send, me, fp, cam, M, ui, fishing, wardrobe, diabloInv, audio, combatFx, npcView, parcelHighlight };
+if (location.hash === '#debug') window.__game = { S, send, me, fp, cam, M, ui, fishing, wardrobe, diabloInv, audio, combatFx, weather, npcView, parcelHighlight, renderer, world, sun };

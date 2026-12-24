@@ -3,7 +3,7 @@
 // solo puede proponer acciones seguras de la lista blanca, verificadas contra el estado real del servidor.
 import { CITY_NPC_BY_ID, PRIEST_TASK_BY_ID } from '../../shared/npcs.js';
 
-const ALLOWED_TYPES = new Set(['open_shop', 'open_sell', 'open_bank', 'open_priest', 'offer_task', 'suggest_item', 'walk_home', 'rest']);
+const ALLOWED_TYPES = new Set(['open_shop', 'open_sell', 'open_bank', 'open_priest', 'offer_task', 'offer_contract', 'reject_contract', 'counter_contract', 'suggest_item', 'walk_home', 'rest']);
 
 export function validateNpcProposedActions(game, npcId, playerChar, perception, proposed = []) {
   if (!Array.isArray(proposed) || !proposed.length) return [];
@@ -32,6 +32,17 @@ export function validateNpcProposedActions(game, npcId, playerChar, perception, 
       if (task && avail) {
         clean.push({ type: 'offer_task', taskId: task.id, label: `Aceptar: ${task.title}` });
       }
+    } else if (type === 'offer_contract' && perception?.contract?.status === 'available' && perception.contract.id) {
+      clean.push({ type: 'offer_contract', contractId: perception.contract.id, label: `Aceptar encargo de ${perception.contract.request.qty} ${perception.contract.request.name}` });
+    } else if (type === 'reject_contract' && perception?.contract?.status === 'available' && perception.contract.id) {
+      clean.push({ type: 'reject_contract', contractId: perception.contract.id, label: 'Rechazar este encargo' });
+    } else if (type === 'counter_contract' && perception?.contract?.status === 'active' && perception.contract.counterOffer) {
+      clean.push({
+        type: 'counter_contract',
+        contractId: perception.contract.id,
+        requestQty: perception.contract.counterOffer.request.qty,
+        label: `Proponer ${perception.contract.counterOffer.request.qty} ${perception.contract.counterOffer.request.name} por ${perception.contract.counterOffer.reward.qty} ${perception.contract.counterOffer.reward.name}`,
+      });
     } else if (type === 'suggest_item' && !def.isBanker && !def.isPriest) {
       const item = String(raw.item ?? '');
       const entry = perception?.stock?.find(s => s.item === item && s.available > 0);

@@ -37,14 +37,22 @@ export function perceiveNpcWorld(game, npcId, playerChar = null) {
     if (d <= 16) nearbyNpcs.push({ id: oid, name: CITY_NPC_BY_ID[oid]?.name ?? oid, role: CITY_NPC_BY_ID[oid]?.role ?? '', dist: Math.round(d) });
   }
 
+  const contractData = playerChar ? game.getNpcContracts?.(npcId, playerChar.id) : null;
+
   // Stock real y precios dinámicos reales del NPC (la IA NUNCA puede inventar existencias ni precios)
-  const stock = (def.stock ?? []).filter(s => ITEMS[s.item]).map(s => ({
-    item: s.item,
-    name: ITEMS[s.item].n,
-    price: game.getNpcSellPrice?.(npcId, s.item) ?? s.price,
-    available: Math.max(0, saved?.stock?.[s.item] ?? 0),
-    max: s.max,
-  }));
+  const stock = (def.stock ?? []).filter(s => ITEMS[s.item]).map(s => {
+    const physical = Math.max(0, saved?.stock?.[s.item] ?? 0);
+    const reserved = Math.min(physical, game.getNpcReservedContractStock?.(npcId, s.item) ?? 0);
+    return {
+      item: s.item,
+      name: ITEMS[s.item].n,
+      price: game.getNpcSellPrice?.(npcId, s.item) ?? s.price,
+      stock: physical,
+      reserved,
+      available: physical - reserved,
+      max: s.max,
+    };
+  });
 
   // Contexto económico real P2 + procedencia destacada P1 (100% autoritativo desde servidor)
   const npcGold = game.getNpcGold?.(npcId) ?? 0;
@@ -139,6 +147,8 @@ export function perceiveNpcWorld(game, npcId, playerChar = null) {
     npcGold,
     shortages,
     buyOffers,
+    contract: contractData?.contract ?? null,
+    contractHistory: contractData?.history ?? [],
     provenanceHighlights,
     priestInfo,
     bankInfo,

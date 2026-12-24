@@ -28,8 +28,9 @@ export function createWeather(scene) {
   const cSeasonCur = new THREE.Color(), cSeasonNxt = new THREE.Color();
   const cHemiCur = new THREE.Color(), cHemiNxt = new THREE.Color();
   let t = 0, flash = 0, nextLightning = 8, vegTick = 0;
+  let particleScale = 1, maxParticleCount = N, maxLeafCount = N_LEAVES;
 
-  return function update(dt, time, day, weatherState, p, sun, hemi, fog, background, sky, baseFogFar, groundMat, starsMat) {
+  const update = function update(dt, time, day, weatherState, p, sun, hemi, fog, background, sky, baseFogFar, groundMat, starsMat) {
     t += dt;
     const cl = climate(time, day, weatherState);
     const sInfo = cl.seasonInfo;
@@ -111,9 +112,9 @@ export function createWeather(scene) {
       const amt = Math.min(1, Math.max(w.snow, w.storm));
       snowMat.opacity = 0.2 + 0.72 * amt;
       const a = flakes.attributes.position.array;
-      const count = Math.max(120, Math.floor(N * amt));
+      const count = Math.max(120, Math.floor(maxParticleCount * amt));
       const windX = w.storm > 0.2 ? 3.2 : 0.7;
-      for (let i = 0; i < N; i++) {
+      for (let i = 0; i < maxParticleCount; i++) {
         if (i >= count) { a[i * 3 + 1] = -999; continue; }
         const x = p.x + wrap(base[i * 3] * BOX - p.x + t * windX, BOX) - BOX / 2 + Math.sin(t * 1.4 + i) * 0.45;
         const y = p.y - 3 + wrap(base[i * 3 + 1] * H - t * (1.5 + w.storm * 1.8), H);
@@ -126,10 +127,10 @@ export function createWeather(scene) {
       const amt = Math.min(1, Math.max(w.rain, w.storm));
       rainMat.opacity = 0.18 + 0.45 * amt;
       const a = drops.attributes.position.array;
-      const count = Math.max(180, Math.floor(N * amt));
+      const count = Math.max(180, Math.floor(maxParticleCount * amt));
       const slant = 0.08 + w.storm * 0.28;
       const speed = 15 + w.storm * 6;
-      for (let i = 0; i < N; i++) {
+      for (let i = 0; i < maxParticleCount; i++) {
         if (i >= count) { a[i * 6 + 1] = a[i * 6 + 4] = -999; continue; }
         const x = p.x + wrap(base[i * 3] * BOX - p.x + t * slant * 8, BOX) - BOX / 2;
         const y = p.y - 3 + wrap(base[i * 3 + 1] * H - t * speed, H);
@@ -145,8 +146,8 @@ export function createWeather(scene) {
       leafMat.size = isAutumn ? 0.19 : 0.12;
       leafMat.opacity = (isAutumn ? sInfo.leafFall : sInfo.blossoms * 0.55) * 0.85;
       const a = leaves.attributes.position.array;
-      const count = Math.floor(N_LEAVES * (isAutumn ? sInfo.leafFall : sInfo.blossoms * 0.45));
-      for (let i = 0; i < N_LEAVES; i++) {
+      const count = Math.floor(maxLeafCount * (isAutumn ? sInfo.leafFall : sInfo.blossoms * 0.45));
+      for (let i = 0; i < maxLeafCount; i++) {
         if (i >= count) { a[i * 3 + 1] = -999; continue; }
         const x = p.x + wrap(leafBase[i * 3] * BOX - p.x + t * 1.1, BOX) - BOX / 2 + Math.sin(t * 1.7 + i) * 0.9;
         const y = p.y - 2 + wrap(leafBase[i * 3 + 1] * H - t * 0.85, H);
@@ -158,4 +159,13 @@ export function createWeather(scene) {
 
     return cl;
   };
+  update.setMobileParticleScale = scale => {
+    particleScale = Math.max(.25, Math.min(1, scale));
+    maxParticleCount = Math.floor(N * particleScale);
+    maxLeafCount = Math.floor(N_LEAVES * particleScale);
+    flakes.setDrawRange(0, maxParticleCount);
+    drops.setDrawRange(0, maxParticleCount * 2);
+    leaves.setDrawRange(0, maxLeafCount);
+  };
+  return update;
 }

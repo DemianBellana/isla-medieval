@@ -20,6 +20,7 @@ import { bankSystem } from './systems/bank.js';
 import { tutorialSystem } from './systems/tutorial.js';
 import { provenanceSystem } from './systems/provenance.js';
 import { npcProductionSystem } from './systems/npc-production.js';
+import { npcContractsSystem } from './systems/npc-contracts.js';
 import { npcAiSystem } from './ai/dialogue.js';
 import { bootstrapExistingEconomy } from './storage/ledger-db.js';
 import { NETS } from '../shared/fishing.js';
@@ -51,7 +52,7 @@ export class Game {
     for (const s of store.structures.values()) this.index(s);
     this.gone = new Set([...store.nodes.values()].filter(n => n.left <= 0).map(n => n.id));
     this.opts = opts;
-    Object.assign(this, animalsSystem, faunaSystem, actions, economy, boatsSystem, raidsSystem, netsSystem, goldSystem, parcelsSystem, npcsSystem, ledgerSystem, bankSystem, tutorialSystem, provenanceSystem, npcProductionSystem, npcAiSystem);
+    Object.assign(this, animalsSystem, faunaSystem, actions, economy, boatsSystem, raidsSystem, netsSystem, goldSystem, parcelsSystem, npcsSystem, ledgerSystem, bankSystem, tutorialSystem, provenanceSystem, npcProductionSystem, npcContractsSystem, npcAiSystem);
     bootstrapExistingEconomy(this.store.db, this.store);
     this.tickBank();
     for (const s of store.structures.values()) this.ensureStructHp(s);

@@ -3,7 +3,7 @@
 // y comercio atómico respaldado por cuentas individuales (npc:<id>), producción física real
 // (sin reposición mágica) y procedencia P1.
 import { CITY_NPCS, CITY_NPC_BY_ID, PRIEST_TASKS, PRIEST_TASK_BY_ID, churchRankTitle } from '../../shared/npcs.js';
-import { NPC_ECONOMY, npcLedgerAcct } from '../../shared/npc-economy.js';
+import { NPC_ECONOMY, NPC_MERCHANT_IDS, npcLedgerAcct } from '../../shared/npc-economy.js';
 import { ITEMS } from '../../shared/data.js';
 import { height, CHURCH_BENCHES, CHURCH_BELL_POS } from '../../shared/world.js';
 import { dayPhaseInfo } from '../../shared/season.js';
@@ -211,13 +211,14 @@ export const npcsSystem = {
       });
     }
 
+    const contractData = this.getNpcContracts?.(npcId, c.id) ?? { contract: null, history: [] };
     const offers = def.stock
       .filter(s => ITEMS[s.item])
       .map(s => ({
         item: s.item,
         price: this.getNpcSellPrice?.(def.id, s.item) ?? s.price,
         basePrice: s.price,
-        stock: Math.max(0, saved.stock[s.item] ?? 0),
+        stock: Math.max(0, (saved.stock[s.item] ?? 0) - (this.getNpcReservedContractStock?.(def.id, s.item) ?? 0)),
         max: s.max,
       }));
     const buyOffers = this.getNpcBuyOffers?.(def.id) ?? [];
@@ -233,6 +234,7 @@ export const npcsSystem = {
       offers,
       buyOffers,
       shortages: this.getNpcShortages?.(def.id) ?? [],
+      contractData,
       aidTask: pendingAid ? { id: pendingAid.id, title: pendingAid.title, need: pendingAid.need, canDeliver: this.has(c, pendingAid.need) } : null,
     });
   },
@@ -257,6 +259,37 @@ export const npcsSystem = {
     if (!def || !rt) fail('Habitante inválido');
 
     if (m.op === 'open') {
+      return this.sendNpcPanel(sess, npcId);
+    }
+
+    if (['acceptContract', 'rejectContract', 'negotiateContract', 'completeContract'].includes(m.op)) {
+      const c = sess.c;
+      if (!NPC_MERCHANT_IDS.includes(npcId)) fail('Este habitante no ofrece encargos de taller');
+      if (Math.hypot(c.x - rt.x, c.z - rt.z) > 6.5) fail('Acercate al habitante para gestionar el encargo');
+      this.refreshNpcContract(npcId);
+      const contractId = String(m.contractId ?? '');
+      let result;
+      if (m.op === 'acceptContract') result = this.acceptNpcContract(sess, npcId, contractId);
+      else if (m.op === 'rejectContract') result = this.rejectNpcContract(sess, npcId, contractId);
+      else if (m.op === 'negotiateContract') result = this.negotiateNpcContract(sess, npcId, contractId, m.requestQty);
+      else {
+        const opId = String(m.opId ?? `npc_contract_complete_${contractId}`);
+        const wrapped = this.withIdempotency(c.id, `npc_contract_complete:${npcId}`, opId, () => this.completeNpcContract(sess, npcId, contractId));
+        result = wrapped.result;
+        if (!wrapped.replayed) {
+          this.invChanged(c);
+          this.recordNpcInteractionEvent?.(npcId, c, {
+            kind: 'trade',
+            summary: `${c.name} completó un encargo de materiales con ${def.name}`,
+            importance: 3,
+            trustDelta: 5,
+            tradeDelta: 1,
+            worldSummary: `${c.name} completó un encargo económico de ${def.name} mediante trueque de objetos`,
+          });
+        }
+      }
+      this.note(sess, result.message);
+      this.status(sess);
       return this.sendNpcPanel(sess, npcId);
     }
 
@@ -370,7 +403,8 @@ export const npcsSystem = {
         const c = sess.c;
         if (Math.hypot(c.x - rt.x, c.z - rt.z) > 6.0) fail('Estás demasiado lejos del comerciante');
         const saved = this.store.npcs.get(npcId);
-        const avail = saved?.stock?.[item] ?? 0;
+        const stockQty = saved?.stock?.[item] ?? 0;
+        const avail = Math.max(0, stockQty - (this.getNpcReservedContractStock?.(npcId, item) ?? 0));
         if (avail < qty) fail(avail === 0 ? 'Sin existencias por ahora, volvé más tarde' : `Solo quedan ${avail} unidades disponibles`);
         const unitPrice = this.getNpcSellPrice?.(npcId, item) ?? offer.price;
         const total = unitPrice * qty;
@@ -386,7 +420,7 @@ export const npcsSystem = {
           });
         });
 
-        saved.stock[item] = avail - qty;
+        saved.stock[item] = stockQty - qty;
         if (saved.stock[item] <= 0) delete saved.stock[item];
         c.coins -= total;
         this.store.save('npcs', saved);

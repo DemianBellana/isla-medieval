@@ -57,7 +57,6 @@ export const THEFT_RULES = {
   bountySuccess: 20,
   bountyFail: 35,
   bountyLockpickFail: 25,
-  guardDmg: 28,
   lockpickItem: 'ganzua',
 };
 

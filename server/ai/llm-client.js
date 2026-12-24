@@ -2,6 +2,7 @@
 // Soporta Google AI Studio (Gemini) y proveedores alternativos con protección de costos,
 // caché, fallback automático de modelos y motor medieval inteligente de respaldo.
 import { CITY_NPC_BY_ID } from '../../shared/npcs.js';
+import { NPC_MERCHANT_IDS } from '../../shared/npc-economy.js';
 import {
   canCallExternalAi,
   getQuotaLimits,
@@ -21,6 +22,7 @@ const GEMINI_FALLBACK_MODELS = [
 
 const replyCache = new Map();
 let activeGeminiModel = null;
+const NPC_MERCHANT_IDS_FOR_AI = new Set(NPC_MERCHANT_IDS);
 
 function norm(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -107,7 +109,7 @@ function buildGeminiContents(recentHistory = [], userMessage = '') {
 
 function buildSystemPrompt(persona, perception, mem) {
   const stockTxt = perception.stock.length
-    ? perception.stock.map(s => `${s.name} (${s.price} oro, stock real: ${s.available}/${s.max})`).join('; ')
+    ? perception.stock.map(s => `${s.name} (${s.price} oro, stock físico: ${s.stock ?? s.available}/${s.max}, disponible: ${s.available}, reservado: ${s.reserved ?? 0})`).join('; ')
     : 'No vende artículos directamente.';
   const buyTxt = perception.buyOffers?.length
     ? `Materias primas que comprás hoy (caja real del taller: ${perception.npcGold ?? 0} oro): ` + perception.buyOffers.map(b => `${b.name} a ${b.unitPrice} oro c/u (te caben ${b.roomLeft}${b.urgent ? ', URGENTE' : ''})`).join('; ')
@@ -115,6 +117,10 @@ function buildSystemPrompt(persona, perception, mem) {
   const shortageTxt = perception.shortages?.length
     ? `Faltantes reales en tu taller que frenan producción: ` + perception.shortages.map(s => `${s.name} (tenés ${s.have}, necesitás ${s.need})`).join('; ')
     : '';
+  const contract = perception.contract;
+  const contractTxt = contract
+    ? `Encargo autoritativo: estado ${contract.status}; solicita ${contract.request.qty} ${contract.request.name} y ofrece ${contract.reward.qty} ${contract.reward.name}; vence en ${contract.remainingSec} segundos de juego.${contract.counterOffer ? ` Única contraoferta permitida: ${contract.counterOffer.request.qty} ${contract.counterOffer.request.name} por ${contract.counterOffer.reward.qty} ${contract.counterOffer.reward.name}.` : ''}`
+    : 'No hay un encargo económico disponible para este jugador en este momento.';
   const provTxt = perception.provenanceHighlights?.length
     ? `Procedencia real de piezas en tu mostrador: ` + perception.provenanceHighlights.map(p => {
         const who = p.crafter ? `fabricado por ${p.crafter}` : p.originActor ? `obtenido por ${p.originActor}` : `origen ${p.originKind}`;
@@ -147,10 +153,12 @@ function buildSystemPrompt(persona, perception, mem) {
     unknownHints,
     `Regla de verosimilitud: NO sos un asistente de IA moderno ni menciones prompts, modelos ni sistemas. Hablá siempre en español natural medieval/rioplatense sobrio, en 1 a 3 frases cortas y vivas.`,
     `Regla económica y de seguridad estricta: NUNCA inventes oro, precios, productos, stock, procedencias, fabricantes, faltantes, misiones ni favores, y NUNCA digas que ya entregaste oro u objetos por chat (toda compra, venta o préstamo se hace solo mediante la interfaz del juego). Usá únicamente los datos reales de abajo.`,
+    `Para encargos, solo podés describir los términos exactos del encargo autoritativo. Nunca ofrezcas oro ni cambies cantidades o recompensas por tu cuenta; la contraoferta solo puede usar los términos autorizados indicados arriba.`,
     `Estado actual del mundo: ${perception.season}, ${perception.time.phase} (${String(perception.time.hour).padStart(2, '0')}:${String(perception.time.minute).padStart(2, '0')}), clima ${perception.weather.name} (${perception.weather.temp}°C). Ánimo tuyo: ${mem.state.mood}, actividad: ${mem.state.activity}. Peligros cerca: ${perception.dangers.length ? perception.dangers.map(d => d.type).join(', ') : 'ninguno'}.`,
     `Tu stock real: ${stockTxt}`,
     buyTxt,
     shortageTxt,
+    contractTxt,
     provTxt,
     bankTxt,
     priestTxt,
@@ -388,7 +396,46 @@ export function generateMedievalFallback(persona, perception, mem, rawText) {
   }
 
   // 5) Pregunta por trabajo / encargos / ayuda
-  if (/trabajo|encargo|mision|tarea|ayudar|necesitas algo/.test(q)) {
+  if (/trabajo|encargo|mision|tarea|ayudar|necesit|recompensa|negoci|acepto|entrego|rechazo|trueque|intercambio|traer|traigo|a cambio|ofreces/.test(q)) {
+    const contract = perception.contract;
+    if (contract?.status === 'available') {
+      if (/rechaz/.test(q)) {
+        return {
+          text: `${friendlyPrefix}de acuerdo, no te insistiré con este pedido. Si cambiás de idea, el encargo dejará de estar disponible para vos.`,
+          actions: [{ type: 'reject_contract', contractId: contract.id }],
+          source: 'local',
+        };
+      }
+      return {
+        text: `${friendlyPrefix}ahora necesito ${contract.request.qty} ${contract.request.name} y puedo ofrecerte ${contract.reward.qty} ${contract.reward.name}, que tengo realmente en el taller. Si te sirve, aceptalo desde aquí; no pago oro por este encargo.`,
+        actions: [{ type: 'offer_contract', contractId: contract.id }],
+        source: 'local',
+      };
+    }
+    if (contract?.status === 'active') {
+      const wantsCounter = /negoci|menos|mitad|cantidad|bajar|aceptas/.test(q);
+      if (wantsCounter && contract.counterOffer) {
+        return {
+          text: `${friendlyPrefix}puedo ajustar una sola vez el trato a ${contract.counterOffer.request.qty} ${contract.counterOffer.request.name} por ${contract.counterOffer.reward.qty} ${contract.counterOffer.reward.name}. La cantidad está limitada a lo que necesito y tengo disponible.`,
+          actions: [{ type: 'counter_contract', contractId: contract.id, requestQty: contract.counterOffer.request.qty }],
+          source: 'local',
+        };
+      }
+      return {
+        text: `${friendlyPrefix}tu encargo sigue pendiente: traeme ${contract.request.qty} ${contract.request.name} y recibirás ${contract.reward.qty} ${contract.reward.name}. Vence en ${Math.ceil(contract.remainingSec / 60)} minutos de juego.`,
+        actions: [],
+        source: 'local',
+      };
+    }
+    if (contract?.status === 'claimed') {
+      return { text: `${friendlyPrefix}otro vecino ya aceptó el encargo que tengo disponible. Cuando cambien mis necesidades prepararé otro, siempre según las existencias reales.`, actions: [{ type: 'open_shop' }], source: 'local' };
+    }
+    if (contract?.status === 'rejected') {
+      return { text: `${friendlyPrefix}ya habías rechazado este encargo. No voy a insistirte con el mismo pedido.`, actions: [], source: 'local' };
+    }
+    if (perception.contractHistory?.[0]?.status === 'completed') {
+      return { text: `${friendlyPrefix}gracias por el encargo anterior; ya recibí esos materiales y no los necesito ahora. Mis nuevas necesidades dependerán del taller y sus existencias.`, actions: [{ type: 'open_shop' }], source: 'local' };
+    }
     if (persona.id === 'npc_sacerdote' && perception.priestInfo) {
       const av = perception.priestInfo.availableTasks;
       if (av.length) {
@@ -406,6 +453,21 @@ export function generateMedievalFallback(persona, perception, mem, rawText) {
       return {
         text: `${friendlyPrefix}en el Banco Real no repartimos oro gratis, pero podés crecer minando vetas, fundiendo lingotes o ahorrando en el fondo común (hoy hay ${perception.bankInfo?.lendable ?? 0} oro prestables).`,
         actions,
+        source: 'local',
+      };
+    }
+    if (NPC_MERCHANT_IDS_FOR_AI.has(persona.id)) {
+      if (perception.buyOffers?.length) {
+        const buys = perception.buyOffers.slice(0, 2).map(row => `${row.name} a ${row.unitPrice} oro`).join(' y ');
+        return {
+          text: `${friendlyPrefix}por ahora no tengo un encargo de trueque con recompensa física disponible. Mis necesidades y existencias cambian con el taller; sí compro ${buys} con el oro real que queda en caja (${perception.npcGold ?? 0}).`,
+          actions: [{ type: 'open_sell' }],
+          source: 'local',
+        };
+      }
+      return {
+        text: `${friendlyPrefix}por ahora no tengo un encargo de trueque disponible: no voy a prometer materiales ni recompensas que no estén en mi inventario.`,
+        actions: [{ type: 'open_shop' }],
         source: 'local',
       };
     }
@@ -473,8 +535,15 @@ export function generateMedievalFallback(persona, perception, mem, rawText) {
       if (askedItem.available > 0) {
         actions.push({ type: 'suggest_item', item: askedItem.item });
         return {
-          text: `${friendlyPrefix}sí, tengo ${askedItem.name}: me quedan ${askedItem.available} de ${askedItem.max} unidades a ${askedItem.price} oro cada una. No invento existencias, así que aprovechá mientras haya.`,
+          text: `${friendlyPrefix}sí, tengo ${askedItem.name}: hay ${askedItem.stock ?? askedItem.available} de ${askedItem.max} unidades físicas; ${askedItem.available} están disponibles y ${askedItem.reserved ?? 0} reservadas para encargos. El precio es ${askedItem.price} oro cada una.`,
           actions,
+          source: 'local',
+        };
+      }
+      if ((askedItem.stock ?? 0) > 0) {
+        return {
+          text: `${friendlyPrefix}tengo ${askedItem.stock} ${askedItem.name}, pero están reservadas para un encargo activo y no puedo venderlas ahora.`,
+          actions: [],
           source: 'local',
         };
       }
@@ -584,7 +653,11 @@ export function generateMedievalFallback(persona, perception, mem, rawText) {
 export async function generateNpcReply(persona, perception, mem, userText, recentHistory = [], opts = {}) {
   const runtimeCfg = resolveAiRuntime();
   const providerSig = `${runtimeCfg.provider}:${runtimeCfg.model}`;
-  const stockSig = perception.stock.map(s => `${s.item}:${s.available}`).join(',');
+  const contract = perception.contract;
+  const contractSig = contract
+    ? `${contract.id}:${contract.status}:${contract.request.qty}:${contract.reward.qty}:${contract.remainingSec}`
+    : `none:${perception.contractHistory?.[0]?.status ?? ''}`;
+  const stockSig = `${perception.stock.map(s => `${s.item}:${s.available}`).join(',')}|${contractSig}`;
   const playerKey = String(opts.playerKey ?? perception.playerInfo?.id ?? 'anon');
   const key = cacheKey(persona.id, playerKey, userText, stockSig, providerSig);
   const cached = replyCache.get(key);
@@ -593,20 +666,21 @@ export async function generateNpcReply(persona, perception, mem, userText, recen
   }
 
   const systemPrompt = buildSystemPrompt(persona, perception, mem);
-  const ext = await callExternalLlm(systemPrompt, userText, recentHistory, {
+  const fb = generateMedievalFallback(persona, perception, mem, userText);
+  const contractTopic = /trabajo|encargo|mision|necesit|recompensa|negoci|entreg|rechaz|acept|trueque|intercambio|traer|traigo|a cambio|ofreces/.test(norm(userText));
+  const ext = contractTopic ? null : await callExternalLlm(systemPrompt, userText, recentHistory, {
     db: opts.db,
     playerKey,
     npcName: persona.name,
   });
-  const fb = generateMedievalFallback(persona, perception, mem, userText);
 
   const result = ext && ext.text
     ? {
-        text: ext.text,
+        text: contractTopic ? fb.text : ext.text,
         actions: fb.actions,
         promiseDetected: fb.promiseDetected,
         trustDelta: fb.trustDelta,
-        source: ext.source,
+        source: contractTopic ? 'local' : ext.source,
         model: ext.model,
         inputTokens: ext.inputTokens,
         outputTokens: ext.outputTokens,

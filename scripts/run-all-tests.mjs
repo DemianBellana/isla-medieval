@@ -6,9 +6,11 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const suites = [
   'test/provenance-npc-economy.mjs',
+  'test/ground-branches.mjs',
   'test/tutorial-economy-land.mjs',
   'test/bank-economy.mjs',
   'test/npc-ai.mjs',
+  'test/npc-contracts.mjs',
   'test/e2e.mjs',
 ];
 

@@ -10,14 +10,15 @@ Videojuego 3D multijugador persistente de supervivencia medieval en navegador, d
 - **Personajes, equipamiento e inventario:** modelo 3D humanoide (masculino y femenino), cámara en primera y tercera persona con zoom, postura de combate y recolección por brazo, inventario visual en grilla de 9 ranuras de equipamiento, barra rápida `1–9`, peso y durabilidad real.
 - **Recolección con herramientas obligatorias (validadas en servidor):**
   - Talar árboles exige un **hacha** equipada; picar rocas y vetas exige un **pico** equipado.
-  - Piedritas sueltas (`piedrita`), plantas y frutos pueden recolectarse a mano.
+  - Piedritas sueltas (`piedrita`), ramas secas (`rama_seca`), plantas y frutos pueden recolectarse a mano. Cada rama aporta una madera cada 30 minutos por punto de aparición; talar árboles sigue requiriendo un hacha y rinde más.
   - Las herramientas consumen durabilidad en cada uso; al romperse se eliminan del inventario/equipamiento y no permiten seguir recolectando.
 - **Combate, construcción, barcos, carretas, pesca y fauna:** armas medievales y escudos redondos con bloqueo, arco con tensado, 5 niveles de herramientas y oficios, construcción/cerraduras/llaves/saqueos PvP, embarcaciones navegables, pesca con caña y redes, carreta de carga, animales domesticables, fauna silvestre (incluyendo gallinas con conducta propia y monos trepadores).
 - **Sistema económico de oro finito y Banco Real:** libro mayor de partida doble (`diff = 0`), minería con vetas limitadas, fundición y acuñación, cuentas de ahorro, fondo común de préstamos con reserva fraccional del 30% y préstamo inicial único por cuenta de 100 monedas (15% interés inicial → deuda `115,00` + 5% compuesto por semana del calendario del mundo).
 - **Procedencia real de objetos (P1) y economía física de NPC (P2–P3):**
   - Cada objeto/lote guarda su historia real (`item_assets`, `item_lineage`, `item_events`): recolector, fabricante, materiales, comerciantes y traspasos, visible en la ficha **Historia del Objeto**.
   - Los 8 NPC permanentes de la ciudad (5 comerciantes, Sacerdote, Banquero y Guía de Colonos) operan con cuentas individuales, producción física a partir de insumos reales, comercio inter-NPC y precios dinámicos por oferta y demanda (sin reposición mágica).
-  - Conversación libre con **Google Gemini** del lado del servidor (con memoria persistente, contexto económico real, límites diarios/por minuto y respaldo local; la IA nunca altera oro ni inventarios).
+  - Los cinco comerciantes pueden publicar encargos de trueque según sus faltantes y existencias reales. Las recompensas salen de su stock físico, quedan reservadas, se transfieren con procedencia P1 y nunca generan oro; vencen y no repiten enseguida el mismo pedido. La negociación tiene límites del servidor. El comercio jugador a jugador permanece independiente.
+  - Conversación libre con **Google Gemini** del lado del servidor (con memoria persistente, contexto económico real, límites diarios/por minuto y respaldo local; la IA solo propone términos autorizados y nunca altera oro ni inventarios).
 - **Tutorial opcional de 10 misiones:** ofrecido por Maese Aldric en la Plaza Central y conectado con recolección, crafting, equipamiento, combate, refugio, banco, comercio y terrenos; al completarlo, el jugador queda libre.
 - **Parcelas globales clasificadas y límites 3D (P4):** catálogo mundial validado en servidor en 4 categorías (`granja`, `residencial`, `comercial`, `especial`), compra/venta/permisos persistentes y resaltador 3D en el terreno que diferencia parcelas libres, propias, en venta y ocupadas.
 - **Audio medieval y soporte PC + móvil:** música instrumental adaptativa, efectos ambientales/combate/herramientas/animales, controles de teclado/mouse y controles táctiles adaptados a móviles y tablets.
@@ -42,7 +43,7 @@ survival-ps1/
 ├── server/          # Servidor autoritativo HTTP + WebSocket, persistencia SQLite, sistemas y IA NPC
 │   ├── ai/          # Cliente Gemini, memoria, percepción real, acciones y cuota/protección de costos
 │   ├── storage/     # SQLite (libro mayor, procedencia P1, memoria/uso IA, bloqueos atómicos)
-│   └── systems/     # Acciones, animales, fauna, banco, barcos, economía, oro, redes, NPCs, parcelas, raids, tutorial
+│   └── systems/     # Acciones, animales, fauna, banco, barcos, economía, encargos NPC, oro, redes, NPCs, parcelas, raids, tutorial
 ├── scripts/         # Build estático para Cloudflare Pages (`build-pages.mjs`), runner de tests y prueba Gemini
 ├── test/            # Suites automatizadas (e2e, banco, tutorial, NPC IA, procedencia P1–P4 y herramientas)
 ├── docs/            # Documentación de arquitectura y despliegue futuro en Cloudflare
@@ -122,7 +123,7 @@ Para probar multijugador en la misma PC, abrí una ventana normal y otra de inc�
   ```bash
   npm test
   ```
-- **Todas las suites (P1–P4, herramientas obligatorias, banco, tutorial, NPC IA y E2E):**
+- **Todas las suites (P1–P4, ramas del suelo, encargos NPC, herramientas obligatorias, banco, tutorial, NPC IA y E2E):**
   ```bash
   npm run test:all
   ```

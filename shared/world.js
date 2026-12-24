@@ -164,7 +164,7 @@ const cache = new Map();
 export function sectorNodes(sx, sz) {
   const key = `${sx},${sz}`;
   if (cache.has(key)) return cache.get(key);
-  const out = [];
+  const out = [], trees = [], branchSites = [];
   const N = 8, cell = SECTOR / N;
   for (let i = 0; i < N * N; i++) {
     const x = sx * SECTOR + (i % N + 0.15 + 0.7 * hash(sx * 97 + i, sz, 5)) * cell;
@@ -182,7 +182,25 @@ export function sectorNodes(sx, sz) {
     else if (b === 'cueva') type = r < 0.20 ? 'hierro' : r < 0.28 ? 'cobre' : r < 0.33 ? 'plata' : r < 0.355 ? 'oro' : r < 0.45 ? 'roca' : null;
     // piedritas sueltas: solo en celdas que estaban vacías, así no se mueve ningún recurso existente
     if (!type && r > 0.9 && b !== 'agua' && b !== 'cueva') type = 'piedrita';
-    if (type) out.push({ id: `${sx},${sz},${i}`, type, x, z, s: 0.8 + hash(i, sx + sz, 9) * 0.5 });
+    const node = { id: `${sx},${sz},${i}`, type, x, z, s: 0.8 + hash(i, sx + sz, 9) * 0.5 };
+    if (type) {
+      out.push(node);
+      if (type === 'arbol' || type === 'frutal') trees.push(node);
+    } else if (['bosque', 'pantano', 'pradera', 'llanura'].includes(b)) {
+      branchSites.push({ ...node, biome: b });
+    }
+  }
+  for (const site of branchSites) {
+    const nearTree = trees.some(tree => {
+      const distance = Math.hypot(tree.x - site.x, tree.z - site.z);
+      return distance >= 2.1 && distance <= 12.5;
+    });
+    const chance = site.biome === 'bosque' ? 0.12
+      : site.biome === 'pantano' ? 0.08
+        : site.biome === 'pradera' ? 0.06 : 0.03;
+    if (!nearTree || hash(Math.floor(site.x * 10), Math.floor(site.z * 10), 11) >= chance) continue;
+    if (out.some(other => (other.x - site.x) ** 2 + (other.z - site.z) ** 2 < 1.96)) continue;
+    out.push({ id: site.id, type: 'rama_seca', x: site.x, z: site.z, s: site.s });
   }
   if (cache.size > 800) cache.clear();
   cache.set(key, out);

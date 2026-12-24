@@ -986,7 +986,7 @@ export function createUI(S, send, actions) {
         chatBox,
       ];
     },
-    npc({ npc, ai, offers, buyOffers, shortages, aidTask }) {
+    npc({ npc, ai, offers, buyOffers, shortages, aidTask, contractData }) {
       if (lastNpcShopId !== npc.id) { lastNpcShopId = npc.id; npcShopTab = 'buy'; }
       const myCoins = S.me?.coins ?? 0;
       const myInv = S.me?.inv ?? {};
@@ -1002,8 +1002,43 @@ export function createUI(S, send, actions) {
           if (a.type === 'suggest_item' && a.item) send({ t: 'npcOp', op: 'buy', id: npc.id, item: a.item, qty: 1, opId: makeOpId('npcbuy') });
           else if (a.type === 'open_sell') { npcShopTab = 'sell'; render(); }
           else if (a.type === 'open_shop') { npcShopTab = 'buy'; render(); }
+          else if (a.type === 'offer_contract' && a.contractId) send({ t: 'npcOp', op: 'acceptContract', id: npc.id, contractId: a.contractId });
+          else if (a.type === 'reject_contract' && a.contractId) send({ t: 'npcOp', op: 'rejectContract', id: npc.id, contractId: a.contractId });
+          else if (a.type === 'counter_contract' && a.contractId) send({ t: 'npcOp', op: 'negotiateContract', id: npc.id, contractId: a.contractId, requestQty: a.requestQty });
         },
       });
+
+      const contract = contractData?.contract;
+      const contractCard = contract ? (() => {
+        const statusText = {
+          available: 'Disponible',
+          active: 'En curso',
+          claimed: 'Aceptado por otro jugador',
+          rejected: 'Rechazado',
+        }[contract.status] ?? contract.status;
+        const actions = contract.status === 'available'
+          ? [
+              btn('Aceptar encargo', () => send({ t: 'npcOp', op: 'acceptContract', id: npc.id, contractId: contract.id })),
+              btn('Rechazar', () => send({ t: 'npcOp', op: 'rejectContract', id: npc.id, contractId: contract.id })),
+            ]
+          : contract.status === 'active'
+            ? [
+                btn('Entregar y recibir', () => send({ t: 'npcOp', op: 'completeContract', id: npc.id, contractId: contract.id, opId: makeOpId('npccontract') }), !contract.canComplete),
+                contract.counterOffer ? btn(`Negociar: ${contract.counterOffer.request.qty} ${contract.counterOffer.request.name} por ${contract.counterOffer.reward.qty} ${contract.counterOffer.reward.name}`, () => send({ t: 'npcOp', op: 'negotiateContract', id: npc.id, contractId: contract.id, requestQty: contract.counterOffer.request.qty })) : null,
+                btn('Cancelar encargo', () => send({ t: 'npcOp', op: 'rejectContract', id: npc.id, contractId: contract.id })),
+              ]
+            : [];
+        return el('div', { className: `priest-task npc-contract ${contract.status}` },
+          el('div', { className: 'pt-head' },
+            el('b', { textContent: `Encargo dinámico · ${statusText}` }),
+            contract.status === 'active' ? el('span', { className: 'pt-hint', textContent: `Vence en ${fmtTime(contract.remainingSec)} de juego` }) : null),
+          el('div', { className: 'pt-meta' },
+            el('span', { textContent: `Necesita: ${contract.request.qty} ${contract.request.name}` }),
+            el('span', { className: 'pt-rw', textContent: `Trueque: ${contract.reward.qty} ${contract.reward.name} · sin oro` })),
+          el('div', { className: 'npc-shop-actions' }, ...actions.filter(Boolean)));
+      })() : null;
+      const contractHistory = (contractData?.history ?? []).slice(0, 2).map(row =>
+        el('small', { className: 'npc-contract-history', textContent: `Encargo anterior: ${row.status} · ${row.request.qty} ${row.request.name} → ${row.reward.qty} ${row.reward.name}` }));
 
       const sellableCarry = (buyOffers ?? []).filter(b => (myInv[b.item] ?? 0) > 0).length;
       const tabBar = (buyOffers ?? []).length
@@ -1095,6 +1130,8 @@ export function createUI(S, send, actions) {
             el('div', { className: 'npc-shop-gold', textContent: `Tu oro: ${myCoins} monedas` }))),
         chatBox,
         aidBanner,
+        contractCard,
+        ...contractHistory,
         tabBar,
         ...tabBody,
       ];
@@ -1434,6 +1471,20 @@ export function createUI(S, send, actions) {
       const hd = actions.isHD;
       const look = [el('h2', { textContent: 'Gráficos y controles' }),
         btn(hd ? 'Cambiar a estilo PS1' : 'Cambiar a estilo realista', () => actions.style(hd ? 'ps1' : 'realista'))];
+      if (actions.isMobile) {
+        const select = el('select', { className: 'mobile-quality-select' },
+          el('option', { value: 'baja', textContent: 'BAJA' }),
+          el('option', { value: 'media', textContent: 'MEDIA' }),
+          el('option', { value: 'alta', textContent: 'ALTA' }),
+          el('option', { value: 'auto', textContent: `AUTO (recomendada: ${actions.recommendedMobileQuality().toUpperCase()})` }));
+        select.value = actions.mobileQualityMode();
+        select.setAttribute('aria-label', 'Calidad gráfica móvil');
+        select.onchange = () => {
+          actions.setMobileQualityMode(select.value);
+          render();
+        };
+        look.push(row('Calidad gráfica móvil', select));
+      }
       const camControls = [
         range('Sensibilidad del mouse', 'sens', 1, 6, .5),
         range('Distancia máx. cámara', 'camMax', 2.5, 10, .5),

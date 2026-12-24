@@ -386,6 +386,7 @@ export const npcProductionSystem = {
   },
 
   tickNpcProduction(dt, hr) {
+    this.tickNpcContracts?.();
     this._npcProdAcc = (this._npcProdAcc ?? 0) + dt;
     if (this._npcProdAcc < 10) return;
     this._npcProdAcc = 0;

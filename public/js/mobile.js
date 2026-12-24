@@ -2,16 +2,112 @@
 const forced = new URLSearchParams(location.search).get('movil');
 export const TOUCH = forced === '1' || (forced !== '0' && navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
 
-const QUALITY = { baja: { maxH: 540, shadows: false, view: 2 }, media: { maxH: 720, shadows: false, view: 3 }, alta: { maxH: 900, shadows: true, view: 3 } };
-let qName = 'media';
-try { const v = localStorage.getItem('movil-calidad'); if (QUALITY[v]) qName = v; } catch {}
-export const quality = () => QUALITY[qName];
+const QUALITY = {
+  baja: { maxH: 540, renderScale: .78, textureSize: 128, shadows: false, shadowMapSize: 512, view: 2, vegetation: .5, particles: .5, targetFps: 30 },
+  media: { maxH: 720, renderScale: .9, textureSize: 192, shadows: true, shadowMapSize: 512, view: 3, vegetation: .75, particles: .75, targetFps: 45 },
+  alta: { maxH: 960, renderScale: 1, textureSize: 256, shadows: true, shadowMapSize: 1024, view: 4, vegetation: 1, particles: 1, targetFps: 60 },
+};
+let qualityMode = 'media';
+let autoRecommendation = 'media';
+let adaptiveResolution = 1;
+let fpsSampleAt = 0, slowFpsSamples = 0, fastFpsSamples = 0;
+try {
+  const saved = localStorage.getItem('movil-calidad');
+  if (saved === 'auto' || Object.hasOwn(QUALITY, saved)) qualityMode = saved;
+} catch {}
+
+export const quality = () => QUALITY[qualityMode === 'auto' ? autoRecommendation : qualityMode];
+export const mobileQualityMode = () => qualityMode;
+export const recommendedMobileQuality = () => autoRecommendation;
+export const mobileResolutionScale = () => adaptiveResolution;
+
+export function configureMobileQuality(renderer) {
+  if (!TOUCH) return;
+  const memory = Number.isFinite(navigator.deviceMemory) ? navigator.deviceMemory : null;
+  const cores = Number.isFinite(navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : null;
+  const maxTextureSize = renderer.capabilities.maxTextureSize;
+  const pixelCount = (screen.width || innerWidth) * (screen.height || innerHeight) * devicePixelRatio ** 2;
+  let score = 0, signals = 0;
+  if (memory !== null) {
+    score += memory <= 3 ? -2 : memory <= 4 ? -1 : memory >= 8 ? 2 : memory >= 6 ? 1 : 0;
+    signals++;
+  }
+  if (cores !== null) {
+    score += cores <= 4 ? -1 : cores >= 8 ? 1 : 0;
+    signals++;
+  }
+  if (Number.isFinite(maxTextureSize)) {
+    score += maxTextureSize < 8192 ? -1 : maxTextureSize >= 16384 ? 1 : 0;
+    signals++;
+  }
+  if (pixelCount > 8000000) { score -= 2; signals++; }
+  else if (pixelCount < 1800000) { score++; signals++; }
+  autoRecommendation = signals === 0 ? 'media' : score <= -2 ? 'baja' : score >= 3 ? 'alta' : 'media';
+}
+
+export function setMobileQualityMode(mode) {
+  if (mode !== 'auto' && !Object.hasOwn(QUALITY, mode)) throw new RangeError(`Perfil gráfico móvil inválido: ${mode}`);
+  qualityMode = mode;
+  adaptiveResolution = 1;
+  slowFpsSamples = fastFpsSamples = 0;
+  try { localStorage.setItem('movil-calidad', mode); }
+  catch (error) { console.warn('No se pudo guardar la calidad gráfica móvil', error); }
+  const button = document.querySelector('#m-quality');
+  if (button) button.textContent = `Gráficos: ${mobileQualityLabel()}`;
+}
+
+export function observeMobilePerformance(fps, now) {
+  if (!TOUCH || qualityMode !== 'auto' || now - fpsSampleAt < 3000) return null;
+  fpsSampleAt = now;
+  const target = quality().targetFps;
+  if (fps < target * .78) {
+    slowFpsSamples++;
+    fastFpsSamples = 0;
+  } else if (fps >= target * .98) {
+    fastFpsSamples++;
+    slowFpsSamples = 0;
+  } else {
+    slowFpsSamples = fastFpsSamples = 0;
+  }
+  if (slowFpsSamples >= 2 && adaptiveResolution > .65) {
+    adaptiveResolution = Math.max(.65, Math.round((adaptiveResolution - .1) * 100) / 100);
+    slowFpsSamples = 0;
+    return `Auto: bajé la resolución interna para estabilizar el rendimiento (${Math.round(adaptiveResolution * 100)}%).`;
+  }
+  if (fastFpsSamples >= 6 && adaptiveResolution < 1) {
+    adaptiveResolution = Math.min(1, Math.round((adaptiveResolution + .05) * 100) / 100);
+    fastFpsSamples = 0;
+    return `Auto: subí la resolución interna (${Math.round(adaptiveResolution * 100)}%).`;
+  }
+  return null;
+}
+
+function mobileQualityLabel() {
+  return qualityMode === 'auto' ? `AUTO · ${autoRecommendation.toUpperCase()}` : qualityMode.toUpperCase();
+}
 
 export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
   if (!TOUCH) return;
   document.documentElement.classList.add('touch');
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/mobile.css' }));
-  document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
+  document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,viewport-fit=cover';
+  let viewportFrame = 0;
+  const syncMobileViewport = () => {
+    cancelAnimationFrame(viewportFrame);
+    viewportFrame = requestAnimationFrame(() => applyConfig());
+  };
+  addEventListener('orientationchange', syncMobileViewport, { passive: true });
+  window.visualViewport?.addEventListener('resize', syncMobileViewport, { passive: true });
+  document.addEventListener('fullscreenchange', syncMobileViewport);
+
+  const zoomExempt = target => target?.closest?.('#panel, #diablo-inv, input, textarea, select, [contenteditable="true"]');
+  const preventSafariGestureZoom = event => {
+    if (!S.playing || isPanelOpen() || zoomExempt(event.target)) return;
+    if (event.cancelable) event.preventDefault();
+  };
+  for (const type of ['gesturestart', 'gesturechange']) {
+    document.addEventListener(type, preventSafariGestureZoom, { capture: true, passive: false });
+  }
 
   const hud = document.querySelector('#hud');
   const root = document.createElement('div');
@@ -23,13 +119,23 @@ export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
   const fullscreenNotice = Object.assign(document.createElement('div'), { id: 'm-fs-notice', role: 'status' });
   fullscreenNotice.setAttribute('aria-live', 'polite');
   document.body.append(fullscreenNotice);
+  const qualityNotice = Object.assign(document.createElement('div'), { id: 'm-quality-notice', role: 'status' });
+  qualityNotice.setAttribute('aria-live', 'polite');
+  document.body.append(qualityNotice);
   let fullscreenNoticeTimer = 0;
+  let qualityNoticeTimer = 0;
   function showFullscreenNotice(message) {
     fullscreenNotice.textContent = message;
     fullscreenNotice.classList.add('visible');
     clearTimeout(fullscreenNoticeTimer);
     fullscreenNoticeTimer = setTimeout(() => fullscreenNotice.classList.remove('visible'), 4500);
   }
+  document.addEventListener('mobilequalityadjustment', event => {
+    qualityNotice.textContent = event.detail;
+    qualityNotice.classList.add('visible');
+    clearTimeout(qualityNoticeTimer);
+    qualityNoticeTimer = setTimeout(() => qualityNotice.classList.remove('visible'), 5000);
+  });
   async function enterFullscreenAndLandscape() {
     const root = document.documentElement;
     if (!document.fullscreenElement) {
@@ -167,6 +273,7 @@ export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
   document.addEventListener('fullscreenchange', () => {
     const active = Boolean(document.fullscreenElement);
     document.documentElement.classList.toggle('m-fullscreen', active);
+    syncMobileViewport();
     fullscreenButton.textContent = active ? '⤢' : '⛶';
     fullscreenButton.title = active ? 'Salir de pantalla completa' : 'Pantalla completa';
     fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
@@ -175,11 +282,9 @@ export function initTouch({ S, canvas, isPanelOpen, applyConfig }) {
   document.querySelector('#serverList').addEventListener('click', () => {
     void enterFullscreenAndLandscape();
   }, true);
-  const qBtn = button(top, '', `Gráficos: ${qName}`, tap(() => {
-    const names = Object.keys(QUALITY);
-    qName = names[(names.indexOf(qName) + 1) % names.length];
-    try { localStorage.setItem('movil-calidad', qName); } catch {}
-    qBtn.textContent = `Gráficos: ${qName}`;
+  const qBtn = button(top, 'm-quality', `Gráficos: ${mobileQualityLabel()}`, tap(() => {
+    const names = [...Object.keys(QUALITY), 'auto'];
+    setMobileQualityMode(names[(names.indexOf(qualityMode) + 1) % names.length]);
     applyConfig();
   }));
   menubar().addEventListener('click', () => menubar().classList.remove('m-open'));

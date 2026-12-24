@@ -25,6 +25,7 @@ export function createCombatFX(scene) {
   const animalRecoils = new Map(); // animalId -> { t, dur, dx, dz, heavy }
   const MAX_PARTS = 70;
   const MAX_ARROWS = 28;
+  let maxParts = MAX_PARTS, particleScale = 1;
   const tmpDir = new THREE.Vector3();
   const FWD = new THREE.Vector3(0, 0, -1);
 
@@ -39,10 +40,10 @@ export function createCombatFX(scene) {
     try {
       if (!pos || !scene) return;
       const st = MAT_STYLE[mat] ?? MAT_STYLE.flesh;
-      const n = Math.min(14, heavy ? st.count + 3 : st.count);
+      const n = Math.max(2, Math.round(Math.min(14, heavy ? st.count + 3 : st.count) * particleScale));
       const material = getMat(st.color);
       for (let i = 0; i < n; i++) {
-        if (active.length >= MAX_PARTS) break;
+        if (active.length >= maxParts) break;
         const m = pool.pop() ?? new THREE.Mesh(geo, material);
         m.material = material;
         const sc = st.size * (0.7 + Math.random() * 0.6) * (heavy ? 1.25 : 1);
@@ -176,5 +177,11 @@ export function createCombatFX(scene) {
     } catch {}
   }
 
-  return { spawnHit, spawnArrow, recoilAnimal, update };
+  return {
+    spawnHit, spawnArrow, recoilAnimal, update,
+    setMobileParticleScale(scale) {
+      particleScale = Math.max(.25, Math.min(1, scale));
+      maxParts = Math.round(MAX_PARTS * particleScale);
+    },
+  };
 }

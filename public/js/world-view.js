@@ -66,6 +66,7 @@ export class WorldView {
     this.sectors = new Map();
     this.gone = new Set();
     this.radius = 3;
+    this.mobileVegetationScale = null;
     this.obstacles = new Map();
     this.dirty = new Set();
     this.flowerMat = mat('#ffffff', { vertexColors: true, name: 'flor' });
@@ -145,17 +146,21 @@ export class WorldView {
       const sc = (.45 + hash(i, sx, 73) * .5 + patch * .35) * boost * (wet ? 1.2 : 1) * (b === 'llanura' ? .85 : 1);
       spots.push([x, z, sc, tall ? sc * 1.5 : sc * (.8 + hash(i, sz, 75) * .4), .8 + noise(x / 4, z / 4) * .35, hash(i, sz, 76)]);
     };
-    for (let i = 0; i < (HD ? 2400 : 760); i++) {
+    const grassCount = HD ? 2400 : 760;
+    for (let i = 0; i < (this.mobileVegetationScale === null ? grassCount : Math.round(grassCount * this.mobileVegetationScale)); i++) {
       const x = (sx + hash(i, sz * 31 + sx, 71)) * SECTOR, z = (sz + hash(sx * 17 + i, sz, 72)) * SECTOR;
       if (noise(x / 9, z / 9) + hash(i, sx + sz, 77) * .5 > .5) add(x, z, i);
     }
     sectorNodes(sx, sz).filter(n => (n.type === 'arbol' || n.type === 'frutal') && !this.gone.has(n.id)).forEach((n, k) => {
-      for (let j = 0; j < (HD ? 7 : 3); j++) {
+      const treeTufts = HD ? 7 : 3;
+      const tuftCount = this.mobileVegetationScale === null ? treeTufts : Math.max(1, Math.round(treeTufts * this.mobileVegetationScale));
+      for (let j = 0; j < tuftCount; j++) {
         const a = hash(k, j, 78) * 6.28, r = .5 + hash(j, k, 79) * 2;
         add(n.x + Math.cos(a) * r, n.z + Math.sin(a) * r, k * 9 + j, 1.15);
       }
     });
-    for (let i = 0; i < (HD ? 320 : 110); i++) {
+    const flowerCount = HD ? 320 : 110;
+    for (let i = 0; i < (this.mobileVegetationScale === null ? flowerCount : Math.round(flowerCount * this.mobileVegetationScale)); i++) {
       const x = (sx + hash(i, sx * 13 + sz, 81)) * SECTOR, z = (sz + hash(sz * 19 + i, sx, 82)) * SECTOR;
       if (noise(x / 6 + 40, z / 6) > .64 && biome(x, z) !== 'pantano' && free(x, z)) flowers.push([x, z, i]);
     }
@@ -176,6 +181,12 @@ export class WorldView {
       c.set(FLOWERS[Math.floor(noise(x / 14, z / 14 + 9) * 9) % FLOWERS.length]);   // cada manchÃ³n, un color dominante
     });
     return group;
+  }
+  setMobileVegetation(scale) {
+    const next = Math.max(.25, Math.min(1, scale));
+    if (this.mobileVegetationScale === next) return;
+    this.mobileVegetationScale = next;
+    for (const [key, sector] of this.sectors) if (sector.grass) this.refreshGrass(key);
   }
   addObstacle(id, x, z) { if (!this.obstacles.has(id)) { this.obstacles.set(id, [x, z]); this.dirty.add(`${sectorOf(x)},${sectorOf(z)}`); } }
   removeObstacle(id) {

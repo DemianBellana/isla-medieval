@@ -447,7 +447,7 @@ export const goldSystem = {
     fail('Acción de robo inválida');
   },
 
-  // Guardia de la Plaza Central: intercepta criminales con recompensa al entrar
+  // Guardia de la Plaza Central: cobra multas pendientes sin dañar al jugador.
   checkGuards(sess) {
     const c = sess.c;
     if (!c.bounty || c.bounty <= 0 || c.dead) return;
@@ -464,8 +464,7 @@ export const goldSystem = {
       this.note(sess, `⚔ La Guardia te confiscó ${seized} oro${c.bounty > 0 ? ` (aún debés ${c.bounty} oro)` : ' y saldó tu deuda'}`);
       this.broadcast({ t: 'chat', from: '', text: `⚔ La Guardia interceptó a ${c.name} en la plaza y confiscó ${seized} oro` });
     } else {
-      this.note(sess, `⚔ ¡La Guardia de la Plaza te ataca por fugitivo (multa: ${c.bounty} oro)!`);
-      this.damage(c, THEFT_RULES.guardDmg, 'la Guardia de la Plaza', false);
+      this.note(sess, `⚠ La Guardia de la Plaza te busca por una multa pendiente de ${c.bounty} oro; no te quitó vida.`);
     }
   },
 };

@@ -53,7 +53,7 @@ export const TIER_NAMES = ['', 'Nivel 1 · Básico', 'Nivel 2 · Mejorado', 'Niv
 export const ITEMS = {
   madera: {
     n:'Madera', w:1, cat:'recurso', rarity:'comun', val:2,
-    desc:'Troncos y leña obtenidos al talar árboles de la isla.',
+    desc:'Madera en bruto de árboles talados y ramas secas recogidas del suelo.',
     use:'Construcción de refugios, muelles, puertas, herramientas y embarcaciones.',
   },
   piedra: {
@@ -993,6 +993,7 @@ export const CROPS = {
 
 export const NODES = {
   piedrita:{ max:1, regen:300, give:{ piedra:1 }, tool:'mano', r:0, prof:'mineria' },
+  rama_seca:{ max:1, regen:1800, give:{ madera:1 }, tool:'mano', r:0, prof:'carpinteria' },
   arbol:{ max:6, regen:600, give:{ madera:2 }, tool:'arbol', needTool:true, r:.45, prof:'carpinteria' },
   frutal:{ max:5, regen:300, give:{ fruta:1 }, tool:'agricultura', r:.45, prof:'agricultura' },
   roca:{ max:6, regen:900, give:{ piedra:2 }, tool:'roca', needTool:true, r:.9, prof:'mineria' },
