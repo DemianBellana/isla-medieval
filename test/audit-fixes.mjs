@@ -73,6 +73,14 @@ try {
   ok(!g.store.animals.has(boar.id) && g.weight(b.inv) <= g.maxVitals(b).maxWeight && bag?.inv.carne > 0, '4d. Cazar ya no sobrepasa la carga: el resto queda en una bolsa');
   g.take(b, { piedra: 2 }); const before = g.weight(b.inv); g.loot(sb, { id: bag.id });
   ok(g.weight(b.inv) > before && g.weight(b.inv) <= g.maxVitals(b).maxWeight && g.store.bags.has(bag.id), '4e. Se puede saquear parte de una bolsa y el resto queda');
+  // Bolsa de botín animal (no humano) desaparece al minuto (60 s); bolsa de jugador humano real permanece
+  const pBag = { id: 'player-bag-keep', x: 205, y: height(205, 205), z: 205, inv: { madera: 1 }, born: g.time, fromPlayer: true };
+  g.store.save('bags', pBag);
+  g.provMintBatch('bag', pBag.id, { madera: 1 }, { originKind: 'gather', actorKind: 'player', actorId: a.id, actorName: a.name });
+  g.time += 61; g.tick(1.1);
+  ok(!g.store.bags.has(bag.id) && g.store.bags.has(pBag.id), '4e2. Bolsas de animales/mundo expiran a los 60 s; solo las de jugadores humanos permanecen');
+  g.provConsume('bag', pBag.id, { madera: 1 }, { finalStatus: 'destroyed', eventType: 'destroyed', note: 'Limpieza prueba' });
+  g.store.remove('bags', pBag.id);
   ok(g.auditProvenance().ok, '4f. Procedencia cuadrada (sin objetos duplicados ni perdidos)');
 
   // comerciantes

@@ -73,13 +73,138 @@ function shapes(type) {
   };
 }
 
+// Perfiles de locomoción y conducta por especie (mantiene la silueta original pero con movimiento propio)
+const GAIT = {
+  caballo: { walkF: 6.4, runF: 12.6, walkAmp: 0.44, runAmp: 0.78, bounce: 0.055, roll: 0.03, pitch: 0.08, gallop: true, grazeX: -0.78, headNod: 0.10 },
+  vaca:    { walkF: 5.0, runF: 8.6,  walkAmp: 0.34, runAmp: 0.56, bounce: 0.025, roll: 0.05, pitch: 0.03, gallop: false, grazeX: -0.72, headNod: 0.06 },
+  oveja:   { walkF: 7.4, runF: 12.2, walkAmp: 0.42, runAmp: 0.70, bounce: 0.040, roll: 0.06, pitch: 0.05, gallop: false, grazeX: -0.76, headNod: 0.08 },
+  cabra:   { walkF: 7.8, runF: 13.0, walkAmp: 0.44, runAmp: 0.74, bounce: 0.048, roll: 0.05, pitch: 0.06, gallop: false, grazeX: -0.72, headNod: 0.09 },
+  cerdo:   { walkF: 9.2, runF: 14.0, walkAmp: 0.40, runAmp: 0.65, bounce: 0.028, roll: 0.11, pitch: 0.04, gallop: false, grazeX: -0.45, headNod: 0.06 },
+  jabali:  { walkF: 8.6, runF: 13.8, walkAmp: 0.44, runAmp: 0.72, bounce: 0.035, roll: 0.09, pitch: 0.07, gallop: true,  grazeX: -0.48, headNod: 0.07 },
+  ciervo:  { walkF: 7.0, runF: 13.4, walkAmp: 0.48, runAmp: 0.86, bounce: 0.085, roll: 0.03, pitch: 0.11, gallop: true,  grazeX: -0.82, headNod: 0.08 },
+  lobo:    { walkF: 7.8, runF: 14.2, walkAmp: 0.46, runAmp: 0.82, bounce: 0.055, roll: 0.04, pitch: 0.10, gallop: true,  grazeX: -0.46, headNod: 0.05 },
+  oso:     { walkF: 4.8, runF: 9.2,  walkAmp: 0.38, runAmp: 0.66, bounce: 0.032, roll: 0.10, pitch: 0.06, gallop: false, grazeX: -0.42, headNod: 0.06 },
+  conejo:  { walkF: 9.6, runF: 14.8, walkAmp: 0.62, runAmp: 0.92, bounce: 0.140, roll: 0.04, pitch: 0.22, hop: true,     grazeX: -0.35, headNod: 0.08 },
+};
+
+const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+function animateQuadruped(u, a, t, dt) {
+  const safeDt = Math.min(0.1, Math.max(0.001, dt || 0.016));
+  const g = GAIT[u.species] ?? GAIT.oveja;
+  const k = 1 - Math.exp(-9.5 * safeDt);
+  const ease = (obj, prop, val) => { obj[prop] += (val - obj[prop]) * k; };
+
+  const act = a.act ?? '';
+  const moving = !!a.moving;
+  const fast = moving && (act === 'run' || act === 'flee' || act === 'chase');
+  const grazing = !moving && act === 'graze';
+  const alert = !moving && act === 'alert';
+  const attacking = act === 'attack';
+
+  // Detectar velocidad de giro real para inclinar el cuerpo y anticipar la cabeza al doblar
+  let dyaw = 0;
+  if (u.prevYaw != null) {
+    dyaw = wrapAngle((a.yaw ?? 0) - u.prevYaw) / safeDt;
+    if (Math.abs(dyaw) > 15) dyaw = 0;
+  }
+  u.prevYaw = a.yaw ?? 0;
+  u.turnSmooth += (Math.max(-3.5, Math.min(3.5, dyaw)) - u.turnSmooth) * (1 - Math.exp(-8 * safeDt));
+
+  const freq = fast ? g.runF : g.walkF;
+  if (moving) u.stride += freq * safeDt;
+  else u.stride += (Math.round(u.stride / Math.PI) * Math.PI - u.stride) * (1 - Math.exp(-6 * safeDt));
+
+  const p = u.stride;
+  const pIdle = t + u.phase;
+  const amp = fast ? g.runAmp : g.walkAmp;
+
+  // 1) Extremidades según anatomía de cada especie
+  // Orden de patas: [0: FL, 1: FR, 2: HL, 3: HR]
+  if (moving) {
+    if (g.hop) {
+      // Conejo: impulso simultáneo trasero y recepción delantera con salto parabólico
+      const hopPhase = Math.sin(p);
+      const air = Math.max(0, Math.sin(p));
+      u.legs.forEach((l, i) => {
+        const front = i < 2;
+        const tgt = front ? (hopPhase * amp * 0.9 - 0.15) : (-hopPhase * amp * 1.15 - 0.1);
+        ease(l.rotation, 'x', tgt);
+      });
+      ease(u.rig.position, 'y', air * g.bounce * (fast ? 1.45 : 0.95));
+      ease(u.rig.rotation, 'x', Math.cos(p) * g.pitch * (fast ? 1.3 : 0.9));
+      ease(u.rig.rotation, 'z', -u.turnSmooth * 0.06);
+    } else if (g.gallop && fast) {
+      // Galope / carrera saltada (caballo, ciervo, lobo, jabalí): pares delantero y trasero desfasados
+      const phases = [0, 0.45, Math.PI, Math.PI + 0.45];
+      u.legs.forEach((l, i) => ease(l.rotation, 'x', Math.sin(p + phases[i]) * amp));
+      ease(u.rig.position, 'y', Math.max(0, Math.sin(p + 0.6)) * g.bounce * 1.35);
+      ease(u.rig.rotation, 'x', Math.cos(p) * g.pitch * 1.25);
+      ease(u.rig.rotation, 'z', -u.turnSmooth * 0.055 + Math.sin(p) * g.roll * 0.5);
+    } else {
+      // Paso / trote cuadrúpedo natural (4 tiempos suaves: FL, HR, FR, HL)
+      const phases = [0, Math.PI, Math.PI * 0.55, Math.PI * 1.55];
+      u.legs.forEach((l, i) => ease(l.rotation, 'x', Math.sin(p + phases[i]) * amp));
+      ease(u.rig.position, 'y', Math.abs(Math.sin(p)) * g.bounce * (fast ? 1.15 : 0.72));
+      ease(u.rig.rotation, 'x', Math.sin(p * 2) * g.pitch * 0.45);
+      ease(u.rig.rotation, 'z', Math.sin(p) * g.roll * (fast ? 1.1 : 0.85) - u.turnSmooth * 0.045);
+    }
+  } else {
+    // Reposo con respiración viva, postura de ataque o alerta
+    const breath = Math.sin(pIdle * 2.1) * 0.010;
+    u.legs.forEach(l => ease(l.rotation, 'x', 0));
+    if (attacking) {
+      const lunge = Math.sin(pIdle * 11) * 0.5 + 0.5;
+      ease(u.rig.position, 'y', u.species === 'oso' ? 0.09 * lunge : 0.03 * lunge);
+      ease(u.rig.rotation, 'x', u.species === 'oso' ? 0.28 * lunge : -0.14 * lunge);
+      ease(u.rig.rotation, 'z', 0);
+    } else {
+      ease(u.rig.position, 'y', breath);
+      ease(u.rig.rotation, 'x', grazing ? -0.06 : 0);
+      ease(u.rig.rotation, 'z', -u.turnSmooth * 0.04);
+    }
+  }
+
+  // 2) Cabeza y cuello: pastoreo, alerta ante el jugador, giro anticipado y balanceo al caminar
+  let headX = Math.sin(pIdle * 1.9) * 0.03;
+  let headY = Math.max(-0.48, Math.min(0.48, u.turnSmooth * 0.22));
+  let headZ = 0;
+
+  if (attacking) {
+    headX = u.species === 'jabali' ? -0.32 + Math.sin(pIdle * 14) * 0.22 : -0.18 + Math.sin(pIdle * 12) * 0.16;
+    headY = Math.sin(pIdle * 8) * 0.10;
+  } else if (grazing) {
+    // Pastando / hozando: baja la cabeza al pasto con masticación rítmica natural
+    const chew = Math.sin(pIdle * 5.2) * 0.09 + Math.sin(pIdle * 2.1) * 0.05;
+    headX = g.grazeX + chew;
+    headY = Math.sin(pIdle * 1.4) * 0.22;
+  } else if (alert) {
+    // Atento al jugador: cabeza erguida y curiosa mirando suavemente hacia los lados
+    headX = 0.14 + Math.sin(pIdle * 2.6) * 0.04;
+    headY = Math.sin(pIdle * 1.8) * 0.34;
+    headZ = Math.sin(pIdle * 1.1) * 0.06;
+  } else if (moving) {
+    headX = Math.sin(p + 0.5) * g.headNod * (fast ? 1.4 : 1) + (fast && u.species === 'jabali' ? -0.16 : 0);
+  } else {
+    // Mirar alrededor pausadamente cuando está tranquilo
+    const scan = Math.sin(pIdle * 0.72);
+    headY += Math.abs(scan) > 0.35 ? scan * 0.42 : 0;
+    headX += Math.sin(pIdle * 1.3) * 0.04;
+  }
+
+  ease(u.head.rotation, 'x', headX);
+  ease(u.head.rotation, 'y', headY);
+  ease(u.head.rotation, 'z', headZ);
+}
+
 export function buildAnimal(type, { mat, mesh, foot, coneG, cylG, kind }) {
   const P = SPEC[type] ?? SPEC.oveja, [w, h, l] = P.s, bird = type === 'gallina';
   const a = (cache[type] ??= shapes(type));
   const skin = mat('#ffffff', { vertexColors: true });
-  const g = new THREE.Group(), head = new THREE.Group();
-  mesh(a.body, skin, 0, 0, 0, g);
-  head.position.set(...a.head); g.add(head);
+  const g = new THREE.Group(), rig = new THREE.Group(), head = new THREE.Group();
+  g.add(rig);
+  mesh(a.body, skin, 0, 0, 0, rig);
+  head.position.set(...a.head); rig.add(head);
   mesh(a.skull, skin, 0, 0, 0, head);
   if (a.extras) mesh(a.extras, skin, 0, 0, 0, head);
   if (a.beak) mesh(coneG(a.beak[0], a.beak[1], 6), mat(a.beak[2]), 0, .012, -.11, head).rotation.x = -Math.PI / 2;
@@ -96,11 +221,22 @@ export function buildAnimal(type, { mat, mesh, foot, coneG, cylG, kind }) {
     : sculpt([C([0, up, hind * .02], t * .95, [0, -len * .42, hind * t * .45], t * .55),
       C([0, -len * .42, hind * t * .45], t * .55, [0, -len + .03, 0], t * .45)], { tint: P.col, grain: .2, cell: Math.max(.011, t / 7), k: t * .4 }));
   for (const z of bird ? [0] : [-l * .3, l * .32]) for (const x of [-w * .28, w * .28]) {
-    const p = new THREE.Group(); p.position.set(x, len, z); g.add(p);
+    const p = new THREE.Group(); p.position.set(x, len, z); rig.add(p);
     mesh(legGeo(z > 0 ? 1 : -1), bird ? mat('#e8a030') : skin, 0, bird ? -len / 2 : 0, 0, p);
     foot(p, kind, len, t, bird ? mat('#e8a030') : mat(P.col));
     legs.push(p);
   }
-  g.userData = { legs, head, height: P.leg + h + .4 };
+  g.userData = {
+    species: type,
+    rig,
+    legs,
+    head,
+    height: P.leg + h + .4,
+    phase: Math.random() * 12,
+    stride: Math.random() * 6.28,
+    prevYaw: null,
+    turnSmooth: 0,
+    anim: animateQuadruped,
+  };
   return g;
 }

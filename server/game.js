@@ -552,7 +552,7 @@ export class Game {
     this.cancelTrade(c.id, 'El otro jugador murió');
     if (Object.keys(c.inv).length) {                       // el inventario cae en una bolsa
       const dropped = { ...c.inv };
-      const bag = { id: randomUUID(), x: c.x, y: floorAt(c.x, c.z, c.y, this.structuresNear(c.x, c.z)), z: c.z, inv: dropped, born: this.time };
+      const bag = { id: randomUUID(), x: c.x, y: floorAt(c.x, c.z, c.y, this.structuresNear(c.x, c.z)), z: c.z, inv: dropped, born: this.time, fromPlayer: true };
       this.store.save('bags', bag);
       this.provTransfer('player', c.id, 'bag', bag.id, dropped, { eventType: 'drop_bag', note: `Caído al morir (${cause})` });
       c.inv = {}; c.invSlots = {}; c.hotbar = null; c.equip = null; c.armor = null; c.gear = {};
@@ -603,7 +603,7 @@ export class Game {
         this.store.remove('nodes', n.id);
         if (this.gone.delete(n.id)) this.broadcast({ t: 'node', id: n.id, gone: false });
       }
-      for (const b of this.store.bags.values()) if (this.time - b.born > 1800) {
+      for (const b of this.store.bags.values()) if (this.time - b.born > (b.fromPlayer ? 1800 : 60)) {
         if (b.inv) this.provConsume('bag', b.id, b.inv, { finalStatus: 'destroyed', eventType: 'destroyed', note: 'Bolsa expirada en el suelo' });
         if (b.gold > 0) this.postGoldEntry({ txType: 'destroy', debitAcct: `struct:bag:${b.id}`, creditAcct: 'sink:destroyed', amount: b.gold, category: 'bag_expired', reason: 'Oro perdido en una bolsa que expiró' });
         this.store.remove('bags', b.id);

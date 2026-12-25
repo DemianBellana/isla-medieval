@@ -128,7 +128,7 @@ export const raidsSystem = {
     }
     const gold = (s.gold ?? 0) + (s.mint?.coins ?? 0); // incluye monedas sin retirar de la prensa
     if (Object.keys(loot).length || gold > 0) {
-      const bag = { id: randomUUID(), x: s.x, y: s.y, z: s.z, inv: loot, gold, born: this.time };
+      const bag = { id: randomUUID(), x: s.x, y: s.y, z: s.z, inv: loot, gold, born: this.time, fromPlayer: Boolean(s.owner) };
       this.store.save('bags', bag);
       if (s.inv && Object.keys(s.inv).length) this.provTransfer?.('chest', s.id, 'bag', bag.id, s.inv, { eventType: 'drop_bag', note: `Estructura destruida por ${destroyerName || 'ataque'}` });
       for (const l of stock) this.provTransfer?.('market', l.id, 'bag', bag.id, { [l.item]: l.qty }, { eventType: 'drop_bag', note: 'Puesto destruido' });

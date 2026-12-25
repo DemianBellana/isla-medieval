@@ -630,11 +630,13 @@ function interact(shift = false) {
   else if (t.kind === 'bag') { lastSwing = performance.now(); M.triggerAction(me, 'gather_ground'); fp.trigger('gather_ground'); send({ t: 'loot', id: t.id }); }
   else if (t.kind === 'node') {
     const eqTool = ITEMS[S.me?.equip]?.tool;
-    const isPlant = t.type === 'arbusto' || t.type === 'hierba' || t.type === 'frutal' || t.type === 'piedrita' || t.type === 'rama_seca';
+    const isGround = t.type === 'piedrita' || t.type === 'rama_seca';
+    const isPlant = t.type === 'arbusto' || t.type === 'hierba' || t.type === 'frutal';
     const isTree = t.type === 'arbol';
     const isRock = ['roca', 'hierro', 'cobre', 'plata', 'oro'].includes(t.type);
     const kind = isTree ? (eqTool === 'arbol' ? 'chop' : 'gather_manual')
       : isRock ? (eqTool === 'roca' ? 'mine' : 'gather_manual')
+      : isGround ? 'gather_ground'
       : isPlant ? 'gather_plant'
       : 'gather_manual';
     lastSwing = performance.now();
@@ -937,6 +939,19 @@ renderer.setAnimationLoop(now => {
       } else {
         me.rotation.y = S.yaw;
         me.userData.cartLookYaw = 0;
+      }
+    }
+    // Mantener presionada [E] repite recolección/picado/talado con cadencia fluida sin cortes
+    if (S.keys.has('KeyE') && !S.dead && !S.boat && !ui.current && !diabloInv.open && !wardrobe.open && !typing()) {
+      const holdT = target();
+      if (holdT?.kind === 'node') {
+        const eqT = ITEMS[S.me?.equip];
+        const minGap = NODES[holdT.type]?.tool === 'roca'
+          ? Math.max(600, 1180 - ((eqT?.tool === 'roca' ? eqT.tier ?? 1 : 0) * 120))
+          : 740;
+        if (performance.now() - lastSwing >= minGap && (!me.userData.action || me.userData.action.t <= 0.04)) {
+          interact(false);
+        }
       }
     }
     M.animateHumanoid(me, S.boat?.driving ? M.ANIM.IDLE : curAnim, t, dt, { yaw: me.rotation.y, pitch: S.pitch });

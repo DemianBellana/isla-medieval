@@ -79,6 +79,7 @@ export const animalsSystem = {
     // Si está a bordo de un barco de transporte, su posición la actualiza tickBoats
     if (a.boatId && this.store.boats.has(a.boatId)) {
       a.moving = false;
+      a.act = 'rest';
       this.checkAnimalVitals(a, def, dt);
       return;
     } else if (a.boatId) a.boatId = null;
@@ -87,8 +88,8 @@ export const animalsSystem = {
       const trough = this.structuresNear(a.x, a.z).find(s => s.type === 'comedero' && s.inv?.[def.food] > 0 && d2(s, a) < 12);
       if (trough) {
         if (d2(trough, a) > 1.6) moved = this.moveAnimal(a, trough.x, trough.z, def.spd * 0.5, dt);
-        else { if (!--trough.inv[def.food]) delete trough.inv[def.food]; a.hunger = 100; this.store.save('structures', trough); }
-      } else if (!a.owner && (def.food === 'hierba' || !def.hunts)) a.hunger = Math.min(100, a.hunger + dt * 2);
+        else { if (!--trough.inv[def.food]) delete trough.inv[def.food]; a.hunger = 100; a.act = 'graze'; this.store.save('structures', trough); }
+      } else if (!a.owner && (def.food === 'hierba' || !def.hunts)) { a.hunger = Math.min(100, a.hunger + dt * 2); a.act = 'graze'; }
     }
 
     if (this.checkAnimalVitals(a, def, dt)) return;
@@ -104,26 +105,46 @@ export const animalsSystem = {
 
     if (target) {                                          // ataque y caza
       a.targetId = target.id;
-      if (d2(target, a) > 1.8) moved = this.moveAnimal(a, target.x, target.z, def.spd * 0.85, dt);
+      if (d2(target, a) > 1.8) { moved = this.moveAnimal(a, target.x, target.z, def.spd * 0.85, dt); a.act = 'chase'; }
       else if (!a.cool) {
         a.cool = 1.6;
+        a.act = 'attack';
         if (target.name) { target.lastHit = this.time; this.damage(target, def.dmg, `un ataque de ${def.n.toLowerCase()}`); }
         else if ((target.hp -= def.dmg * 2) <= 0) { this.store.remove('animals', target.id); a.hunger = 100; a.targetId = null; }
         else { target.fleeFrom = { x: a.x, z: a.z }; target.fleeUntil = this.time + 6; }
+      } else if (a.cool > 1.05) {
+        a.act = 'attack';
+      } else {
+        a.act = 'alert';
       }
     } else if (threat) {                                   // huida
       a.targetId = null;
       moved = this.moveAnimal(a, a.x * 2 - threat.x, a.z * 2 - threat.z, def.spd, dt);
+      a.act = 'flee';
     } else if (a.owner) {
       a.targetId = null;
       const owner = a.follow && this.online.get(a.owner)?.c;
-      if (owner && d2(owner, a) > 3) moved = this.moveAnimal(a, owner.x, owner.z, Math.max(def.spd, 4.5), dt);
+      if (owner && d2(owner, a) > 3) {
+        moved = this.moveAnimal(a, owner.x, owner.z, Math.max(def.spd, 4.5), dt);
+        a.act = d2(owner, a) > 7 ? 'run' : 'walk';
+      } else if (owner && d2(owner, a) < 6) {
+        a.act = 'alert';
+      }
     } else {                                               // deambular (mayor actividad en verano, menor en invierno)
       a.targetId = null;
       if (this.thinkFauna(a, dt, players)) { a.moving = a.moved; return; }
       const act = seasonState(this.time).activity;
       if (!a.goal || Math.random() < (dt / 8) * act) a.goal = Math.random() < Math.max(0.25, 0.65 - act * 0.2) ? null : { x: a.x + Math.random() * 16 - 8, z: a.z + Math.random() * 16 - 8 };
-      if (a.goal) moved = this.moveAnimal(a, a.goal.x, a.goal.z, def.spd * (0.24 + 0.08 * act), dt);
+      if (a.goal) {
+        moved = this.moveAnimal(a, a.goal.x, a.goal.z, def.spd * (0.24 + 0.08 * act), dt);
+        if (moved) a.act = 'walk';
+      }
+      if (!moved && !a.act) {
+        const nearP = players.find(p => d2(p, a) < 6.5);
+        if (nearP) a.act = 'alert';
+        else if ((def.food === 'hierba' || a.type === 'cerdo' || a.type === 'jabali') && Math.sin(this.time * 0.35 + (a.x + a.z)) > 0.2) a.act = 'graze';
+        else a.act = 'rest';
+      }
     }
     a.moving = moved;
   },

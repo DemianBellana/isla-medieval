@@ -42,17 +42,27 @@ export function buildFauna(type, { mat, mesh }) {
 }
 
 function animate(u, a, t, dt) {
-  const p = t + u.phase, bird = !!u.wings, act = a.act ?? '', k = Math.min(1, dt * 7);
+  const safeDt = Math.min(0.1, Math.max(0.001, dt || 0.016));
+  const p = t + u.phase, bird = !!u.wings, act = a.act ?? '', k = Math.min(1, safeDt * 8);
   const ease = (o, key, v) => { o[key] += (v - o[key]) * k; };
-  const climb = act === 'climb', rest = act === 'rest' && !a.moving, peck = act === 'peck' && !a.moving;
-  const f = act === 'run' ? 14 : 8;
-  u.legs.forEach((l, i) => ease(l.rotation, 'x', a.moving ? Math.sin(p * f + (i === 1 || i === 2 ? Math.PI : 0)) * (act === 'run' ? .8 : .5)
+  // Anticipación de cabeza al girar
+  const dy = u.prevYaw != null ? Math.atan2(Math.sin((a.yaw ?? 0) - u.prevYaw), Math.cos((a.yaw ?? 0) - u.prevYaw)) / safeDt : 0;
+  u.prevYaw = a.yaw ?? 0;
+  u.turnSmooth = (u.turnSmooth ?? 0) + (Math.max(-3, Math.min(3, Math.abs(dy) > 15 ? 0 : dy)) - (u.turnSmooth ?? 0)) * k;
+
+  const climb = act === 'climb', rest = act === 'rest' && !a.moving, peck = (act === 'peck' || act === 'graze') && !a.moving;
+  const fleeing = act === 'run' || act === 'flee';
+  const f = fleeing ? 14 : 8.5;
+  u.legs.forEach((l, i) => ease(l.rotation, 'x', a.moving ? Math.sin(p * f + (i === 1 || i === 2 ? Math.PI : 0)) * (fleeing ? .85 : .55)
     : climb ? (i < 2 ? 2.2 : .5) + Math.sin(p * 2 + i * 2) * .25 : rest && !bird ? (i < 2 ? .2 : 1.3) : 0));
-  ease(u.rig.rotation, 'x', climb ? 1.25 : rest && !bird ? .5 : 0);
-  ease(u.rig.position, 'y', rest ? (bird ? -.13 : -.17) : a.moving ? Math.abs(Math.sin(p * f)) * .025 : 0);
+  ease(u.rig.rotation, 'x', climb ? 1.25 : rest && !bird ? .5 : (bird && a.moving ? -.06 : 0));
+  ease(u.rig.rotation, 'z', (bird && a.moving ? Math.sin(p * f) * .08 : 0) - (u.turnSmooth ?? 0) * .05);
+  ease(u.rig.position, 'y', rest ? (bird ? -.13 : -.17) : a.moving ? Math.abs(Math.sin(p * f)) * (bird ? .032 : .025) : Math.sin(p * 2.2) * .006);
   u.legs.forEach(l => { l.visible = !(rest && bird); });
-  ease(u.head.rotation, 'x', peck ? (bird ? -1.5 - Math.max(0, Math.sin(p * 9)) * .7 : -.4 + Math.sin(p * 6) * .2) : climb ? -.9 : bird && a.moving ? Math.sin(p * f * 2) * .12 : 0);
-  ease(u.head.rotation, 'y', act === 'look' || rest ? Math.sin(p * 1.3) * .9 : 0);
-  if (bird) u.wings.forEach((w, i) => ease(w.rotation, 'z', act === 'run' ? (i ? 1 : -1) * (.5 + Math.sin(p * 25) * .5) : 0));
-  else { u.tail.rotation.z = Math.sin(p * 1.7) * .3; if (peck) u.legs[1].rotation.x = 1.3 + Math.sin(p * 6) * .4; }
+  // Gallina: cabeceo característico sincronizado con cada paso y picoteo natural
+  ease(u.head.rotation, 'x', peck ? (bird ? -1.42 - Math.max(0, Math.sin(p * 9.5)) * .65 : -.42 + Math.sin(p * 6) * .22)
+    : climb ? -.9 : bird && a.moving ? Math.sin(p * f * 2) * .22 : Math.sin(p * 2.1) * .04);
+  ease(u.head.rotation, 'y', (act === 'look' || act === 'alert' || rest ? Math.sin(p * 1.4) * .85 : 0) + (u.turnSmooth ?? 0) * .2);
+  if (bird) u.wings.forEach((w, i) => ease(w.rotation, 'z', fleeing ? (i ? 1 : -1) * (.55 + Math.sin(p * 26) * .52) : a.moving ? (i ? 1 : -1) * .08 : 0));
+  else { u.tail.rotation.z = Math.sin(p * 1.8) * .32; if (peck) u.legs[1].rotation.x = 1.3 + Math.sin(p * 6) * .4; }
 }

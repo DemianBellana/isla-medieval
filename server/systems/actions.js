@@ -96,9 +96,11 @@ export const actions = {
     });
     this.onTutorialGather?.(c, got);
     this.status(sess);
-    const isPlant = n.type === 'arbusto' || n.type === 'hierba' || n.type === 'frutal' || n.type === 'piedrita' || n.type === 'rama_seca';
+    const isGround = n.type === 'piedrita' || n.type === 'rama_seca';
+    const isPlant = n.type === 'arbusto' || n.type === 'hierba' || n.type === 'frutal';
     const kind = n.type === 'arbol' ? (good ? 'chop' : 'gather_manual')
       : (def.tool === 'roca') ? (good ? 'mine' : 'gather_manual')
+      : isGround ? 'gather_ground'
       : isPlant ? 'gather_plant'
       : 'gather_manual';
     this.near(c.x, c.z, { t: 'swing', id: c.id, kind });
@@ -683,7 +685,7 @@ export const actions = {
         const { fits, rest } = this.splitByCapacity(c, got);
         this.give(c, fits, hunt);
         if (Object.keys(rest).length) {
-          const bag = { id: randomUUID(), x: t.x, y: height(t.x, t.z), z: t.z, inv: rest, born: this.time };
+          const bag = { id: randomUUID(), x: t.x, y: height(t.x, t.z), z: t.z, inv: rest, born: this.time, fromPlayer: false };
           this.store.save('bags', bag);
           this.provMintBatch('bag', bag.id, rest, hunt);
           this.note(sess, 'Mochila llena: parte del botín quedó en una bolsa en el suelo');

@@ -516,17 +516,22 @@ export function createFirstPersonRig({ makeMat, woodMat, hd }) {
           rrx += 0.62 * wind - 0.92 * strike;
           wristR = 0.24 * wind - 0.48 * strike;
         } else if (kind === 'mine') {
-          // Pico de dos manos: arco descendente coordinado con asistencia sutil de la mano izquierda
-          const wind = p < 0.36 ? p / 0.36 : 1 - (p - 0.36) / 0.64;
+          // Pico de dos manos: eleva sobre el hombro derecho con mano izquierda sujetando el mango inferior y golpea hacia el centro
+          const wind = p < 0.36 ? Math.sin((p / 0.36) * Math.PI * 0.5) : Math.max(0, 1 - (p - 0.36) / 0.64);
           const strike = p >= 0.36 ? Math.sin(((p - 0.36) / 0.64) * Math.PI) : 0;
-          ry += 0.16 * wind - 0.11 * strike;
-          rz += 0.04 * wind - 0.16 * strike;
-          rrx += 0.80 * wind - 1.22 * strike;
-          rx -= 0.07 * strike;
-          lx += 0.07 * wind + 0.04 * strike;
-          ly += 0.09 * wind - 0.06 * strike;
-          lz -= 0.05 * strike;
-          lrx += 0.34 * wind - 0.45 * strike;
+          rx += 0.03 * wind - 0.10 * strike;
+          ry += 0.13 * wind - 0.11 * strike;
+          rz += 0.03 * wind - 0.15 * strike;
+          rrx += 0.72 * wind - 1.18 * strike;
+          rry -= 0.10 * wind - 0.16 * strike;
+          wristR = 0.24 * wind - 0.56 * strike;
+          // Mano izquierda acompaña el tramo inferior del mango hacia el centro
+          lx += 0.18 * wind + 0.14 * strike;
+          ly += 0.05 * wind - 0.07 * strike;
+          lz -= 0.04 * wind + 0.08 * strike;
+          lrx += 0.26 * wind - 0.44 * strike;
+          lry += 0.32 * (wind + strike * 0.6);
+          lfCurl = Math.max(lfCurl, 1.32);
         } else if (kind === 'chop') {
           // Hacha: tajo diagonal derecho; solo hachas pesadas (hierro/acero/maestra) suman apoyo de mano izquierda
           const heavy = st.item === 'hacha_hierro' || st.item === 'hacha_4' || st.item === 'hacha_5';

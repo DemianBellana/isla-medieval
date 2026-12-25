@@ -600,7 +600,7 @@ export const boatsSystem = {
         if (s) { this.leaveBoat(s); this.note(s, `¡${BOATS[b.type]?.n ?? 'El barco'} se hundió!`); }
       }
       if (Object.keys(b.inv ?? {}).length) {
-        const bag = { id: randomUUID(), x: b.x, y: WATER, z: b.z, inv: b.inv, born: this.time };
+        const bag = { id: randomUUID(), x: b.x, y: WATER, z: b.z, inv: b.inv, born: this.time, fromPlayer: !b.npc };
         this.store.save('bags', bag);
         if (Object.keys(boatInvBefore).length) this.provTransfer?.('boat', b.id, 'bag', bag.id, boatInvBefore, { eventType: 'drop_bag', note: 'Carga caída al hundirse el barco' });
         if (Object.keys(netCatch).length) this.provMintBatch?.('bag', bag.id, netCatch, { originKind: 'fish', actorKind: 'player', actorId: b.owner ?? '', actorName: b.ownerName ?? '', note: 'Captura flotante de red perdida' });

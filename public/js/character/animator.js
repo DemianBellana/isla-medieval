@@ -36,6 +36,8 @@ function makeAnimState(seed = 0) {
     prevZ: null,
     prevYaw: null,
     prevState: ANIM.IDLE,
+    prevSpeed: 0,
+    accelLean: 0,
     turnVel: 0,
     turnTwist: 0,
     landTimer: 0,
@@ -163,6 +165,9 @@ export function updateHumanoidAnimation(h, state, t, dt, ctx = null) {
   // Smooth angular velocity for natural turning lead (head + chest twist into turn)
   st.turnVel = damp(st.turnVel, clamp(dyaw, -6, 6), 10, safeDt);
   st.turnTwist = damp(st.turnTwist, clamp(st.turnVel * 0.085, -0.35, 0.35), 9, safeDt);
+  const accel = clamp((speed - st.prevSpeed) / safeDt, -14, 14);
+  st.prevSpeed = damp(st.prevSpeed, speed, 10, safeDt);
+  st.accelLean = damp(st.accelLean, (!isAir && !isSwim && !isDead) ? clamp(-accel * 0.014, -0.14, 0.12) : 0, 8, safeDt);
 
   // Advance locomotion cycle proportional to actual ground speed (reversed when walking backward!)
   const targetFreq = isSwim
@@ -437,6 +442,10 @@ export function updateHumanoidAnimation(h, state, t, dt, ctx = null) {
     addTarget(tgt, BONE.CHEST, 0, st.turnTwist * 0.35, -st.turnTwist * 0.08);
     addTarget(tgt, BONE.SPINE, 0, st.turnTwist * 0.2, 0);
   }
+  if (Math.abs(st.accelLean) > 0.004 && !isDead && !isSwim && !isSit) {
+    addTarget(tgt, BONE.SPINE, st.accelLean * 0.65, 0, 0);
+    addTarget(tgt, BONE.CHEST, st.accelLean * 0.35, 0, 0);
+  }
   if (st.blockBlend > 0.01 && !isDead) {
     const bl = st.blockBlend;
     targetHipsY -= 0.06 * bl;
@@ -677,18 +686,27 @@ export function updateHumanoidAnimation(h, state, t, dt, ctx = null) {
       // Recolección y herramientas con control independiente por brazo (1 mano vs 2 manos reales)
       targetHipsY += applyGather(tgt, kind, prog, st.moveBlend > 0.35, item);
     } else if (kind === 'interact') {
-      // Forward reach to open door / chest / interact
+      // Natural conversational / interaction posture (slight attentive lean + relaxed right-hand gesture)
       const k = Math.sin(prog * Math.PI);
-      addTarget(tgt, BONE.CHEST, -0.08 * k, -0.14 * k, 0);
-      setTarget(tgt, BONE.UPPER_ARM_R, 1.25 * k, -0.12 * k, 0.06);
-      setTarget(tgt, BONE.FOREARM_R, 0.25 * k, 0, 0);
-      setTarget(tgt, BONE.FINGERS_R, 0.15, 0, 0);
+      addTarget(tgt, BONE.SPINE, -0.06 * k, -0.08 * k, 0);
+      addTarget(tgt, BONE.CHEST, -0.07 * k, -0.10 * k, 0);
+      addTarget(tgt, BONE.HEAD, 0.06 * k, 0.08 * k, 0);
+      setTarget(tgt, BONE.SHOULDER_R, 0.04 * k, 0.08 * k, 0.03 * k);
+      setTarget(tgt, BONE.UPPER_ARM_R, 0.68 * k, -0.16 * k, 0.08);
+      setTarget(tgt, BONE.FOREARM_R, 0.62 * k, 0, 0);
+      setTarget(tgt, BONE.HAND_R, 0.14 * k, 0, 0);
+      setTarget(tgt, BONE.FINGERS_R, 0.18, 0, 0);
     } else if (kind === 'use') {
-      // Bring right hand up to mouth/chest (drinking/eating/using item)
-      const k = Math.sin(prog * Math.PI);
-      addTarget(tgt, BONE.HEAD, 0.22 * k, 0, 0);
-      setTarget(tgt, BONE.UPPER_ARM_R, 1.05 * k, -0.35 * k, -0.25 * k);
-      setTarget(tgt, BONE.FOREARM_R, 1.45 * k, 0, -0.25 * k);
+      // Natural eat/drink motion: lift hand to mouth, subtle head tilt & chew/sip bob, then lower smoothly
+      const lift = prog < 0.30 ? prog / 0.30 : prog < 0.72 ? 1 : (1 - prog) / 0.28;
+      const k = lift * lift * (3 - 2 * lift);
+      const sip = (prog >= 0.30 && prog <= 0.72) ? Math.sin((prog - 0.30) * 18) * 0.08 : 0;
+      addTarget(tgt, BONE.SPINE, 0.04 * k, -0.04 * k, 0);
+      addTarget(tgt, BONE.HEAD, (0.16 + sip) * k, -0.06 * k, 0);
+      setTarget(tgt, BONE.UPPER_ARM_R, (0.96 + sip * 0.4) * k, -0.32 * k, -0.18 * k);
+      setTarget(tgt, BONE.FOREARM_R, (1.42 + sip * 0.5) * k, 0, -0.20 * k);
+      setTarget(tgt, BONE.HAND_R, -0.22 * k, 0, 0);
+      setTarget(tgt, BONE.FINGERS_R, 1.15 * k, 0, 0);
     } else if (kind === 'blockHit') {
       // Defensive shield impact recoil: brace knees, shield & torso absorb kinetic knockback cleanly
       const k = Math.sin(prog * Math.PI);
