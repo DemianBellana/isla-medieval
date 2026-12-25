@@ -11,6 +11,7 @@ import { WORLD_HALF, SPAWN, CAVES, height, biome } from '/shared/world.js';
 import { biomeColor } from './world-view.js';
 import { iconOf } from './icons.js';
 import { createCraftingView } from './crafting-ui.js';
+import { createQtyControl } from './qty-control.js';
 import { createBuildingView } from './building-ui.js';
 import { createNpcChatSection } from './npc-chat-ui.js';
 import { createQuestHud, createMissionsView } from './quests-ui.js';
@@ -722,19 +723,36 @@ export function createUI(S, send, actions) {
       const fuelPct = Math.min(100, Math.round(((smelt.fuel ?? 0) / SMELT_MAX_FUEL) * 100));
       const outEntries = Object.entries(smelt.out ?? {});
       const job = smelt.job;
+      const fundLvl = levelOf(S.me.xp?.fundicion);
+      const batchTxt = job?.batchTotal > 1 ? ` (${(job.batchTotal - (job.batchLeft ?? 1)) + 1}/${job.batchTotal})` : '';
       return [
-        el('h2', { textContent: `Horno de fundición de ${s.ownerName} — Fundición niv. ${levelOf(S.me.xp?.fundicion)}` }),
+        el('h2', { textContent: `Horno de fundición de ${s.ownerName} — Fundición niv. ${fundLvl}` }),
         el('p', { textContent: `Combustible: ${Math.floor(smelt.fuel ?? 0)} / ${SMELT_MAX_FUEL} s` }),
         el('div', { className: 'fuel-bar' }, el('i', { style: `width:${fuelPct}%` })),
         el('div', { className: 'row' },
-          ...Object.entries(SMELT_FUEL).map(([k, sec]) =>
-            btn(`+ ${ITEMS[k].n} (+${sec}s) [${S.me.inv[k] ?? 0}]`, () => send({ t: 'smeltOp', id: s.id, op: 'fuel', item: k }), !(S.me.inv[k] > 0)))),
-        job ? el('p', { style: 'color:#ffd97a;font-weight:bold', textContent: `🔥 Fundiendo ${ITEMS[job.out].n} — restan ${Math.ceil(job.left)} s` })
-          : el('p', { style: 'font-size:11px;color:#b8aa8c', textContent: 'Horno inactivo. Cargá combustible y elegí el mineral a fundir:' }),
+          ...Object.entries(SMELT_FUEL).flatMap(([k, sec]) => {
+            const have = S.me.inv[k] ?? 0;
+            const maxAdd = Math.min(have, Math.max(0, Math.ceil((SMELT_MAX_FUEL - (smelt.fuel ?? 0)) / sec)));
+            return [
+              btn(`+1 ${ITEMS[k].n} (+${sec}s) [${have}]`, () => send({ t: 'smeltOp', id: s.id, op: 'fuel', item: k, qty: 1 }), maxAdd < 1),
+              maxAdd > 1 ? btn(`Llenar (${maxAdd})`, () => send({ t: 'smeltOp', id: s.id, op: 'fuel', item: k, qty: maxAdd })) : null,
+            ];
+          }).filter(Boolean)),
+        job ? el('p', { style: 'color:#ffd97a;font-weight:bold', textContent: `🔥 Fundiendo ${ITEMS[job.out].n}${batchTxt} — restan ${Math.ceil(job.left)} s` })
+          : el('p', { style: 'font-size:11px;color:#b8aa8c', textContent: 'Horno inactivo. Cargá combustible y elegí cantidad a fundir:' }),
         ...Object.entries(SMELT_RECIPES).map(([rk, rec]) => {
-          const lacks = Object.entries(rec.in).some(([k, q]) => (S.me.inv[k] ?? 0) < q);
-          return row([itemChip(rec.out, rec.label), small(list(rec.in))],
-            btn('Fundir', () => send({ t: 'smeltOp', id: s.id, op: 'start', recipe: rk }), !!job || lacks || (smelt.fuel ?? 0) < 10));
+          const dur = Math.max(6, Math.round(rec.secs * Math.max(0.55, 1 - (fundLvl - 1) * 0.04)));
+          const maxByMats = Math.min(50, ...Object.entries(rec.in).map(([k, q]) => Math.floor((S.me.inv[k] ?? 0) / q)));
+          const maxByFuel = Math.floor((smelt.fuel ?? 0) / dur);
+          const maxBatch = job ? 0 : Math.max(0, Math.min(maxByMats, maxByFuel));
+          return el('div', { className: 'npc-shop-row' },
+            el('div', { className: 'npc-shop-item' },
+              itemChip(rec.out, rec.label),
+              small(`${list(rec.in)} · ${dur}s/u · Máx: ${maxBatch}`)),
+            createQtyControl({
+              el, key: `smelt_${s.id}_${rk}`, verb: 'Fundir', max: maxBatch, disabled: !!job || maxBatch < 1, compact: true,
+              onSubmit: (qty, opId) => send({ t: 'smeltOp', id: s.id, op: 'start', recipe: rk, qty, opId }),
+            }));
         }),
         el('h2', { textContent: 'Lingotes terminados' }),
         outEntries.length
@@ -1070,9 +1088,8 @@ export function createUI(S, send, actions) {
           if (!def) return null;
           const have = myInv[b.item] ?? 0;
           const full = b.roomLeft <= 0;
-          const canSell1 = have >= 1 && !full && npcGold >= b.unitPrice;
-          const qty5 = Math.min(5, have, b.roomLeft);
-          const canSell5 = qty5 >= 2 && npcGold >= b.unitPrice * qty5;
+          const maxByGold = b.unitPrice > 0 ? Math.floor(npcGold / b.unitPrice) : have;
+          const maxSell = Math.max(0, Math.min(50, have, b.roomLeft, maxByGold));
           const reason = have < 1 ? 'No llevás este material'
             : full ? 'Depósito del taller lleno'
             : npcGold < b.unitPrice ? `${npc.name} no tiene oro suficiente (${npcGold} oro)` : '';
@@ -1082,13 +1099,16 @@ export function createUI(S, send, actions) {
               el('b', {}, def.n, b.urgent ? el('span', { className: 'npc-badge-urgent', textContent: 'Urgente' }) : null),
               el('small', { textContent: `Tenés: ${have} · Depósito: ${b.curQty}/${b.max}${reason ? ` · ${reason}` : ''}` })));
           bindTooltip(itemBox, b.item);
-          return el('div', { className: `npc-shop-row${have < 1 || full ? ' soldout' : ''}` },
+          return el('div', { className: `npc-shop-row${maxSell < 1 ? ' soldout' : ''}` },
             itemBox,
             el('span', { className: 'npc-shop-price', textContent: `+${b.unitPrice} oro` }),
             el('div', { className: 'npc-shop-actions' },
               have > 0 ? el('button', { type: 'button', className: 'npc-hist-btn', textContent: 'Historia', onclick: () => send({ t: 'provenanceOp', op: 'inspect', item: b.item }) }) : null,
-              btn('Vender ×1', () => send({ t: 'npcOp', op: 'sell', id: npc.id, item: b.item, qty: 1, opId: makeOpId('npcsell') }), !canSell1),
-              qty5 >= 2 ? btn(`×${qty5}`, () => send({ t: 'npcOp', op: 'sell', id: npc.id, item: b.item, qty: qty5, opId: makeOpId('npcsell') }), !canSell5) : null));
+              createQtyControl({
+                el, key: `npcsell_${npc.id}_${b.item}`, verb: 'Vender', max: maxSell, disabled: maxSell < 1, compact: true,
+                summaryFn: q => [{ label: 'Recibís', value: `+${q * b.unitPrice} oro` }],
+                onSubmit: (qty, opId) => send({ t: 'npcOp', op: 'sell', id: npc.id, item: b.item, qty, opId }),
+              })));
         }).filter(Boolean);
         tabBody = [
           shortBanner,
@@ -1096,26 +1116,36 @@ export function createUI(S, send, actions) {
           el('div', { className: 'npc-shop-list' }, ...sellRows),
         ];
       } else {
+        const freeW = Math.max(0, (S.me.maxWeight ?? 60) - (S.me.weight ?? 0));
         const rows = (offers ?? []).map(o => {
           const def = ITEMS[o.item];
           if (!def) return null;
           const soldOut = o.stock <= 0;
           const scarce = !soldOut && o.basePrice && o.price > o.basePrice;
+          const maxByGold = o.price > 0 ? Math.floor(myCoins / o.price) : o.stock;
+          const itemW = def.w ?? 0;
+          const maxByWeight = itemW > 0 ? Math.floor((freeW + 1e-6) / itemW) : o.stock;
+          const maxBuy = Math.max(0, Math.min(50, o.stock, maxByGold, maxByWeight));
+          const limitHint = soldOut ? 'Sin existencias (requiere materias primas)'
+            : maxByGold < 1 ? `Oro insuficiente (${o.price} oro/u)`
+            : maxByWeight < 1 ? 'Sin capacidad de peso en inventario'
+            : `Disponible: ${o.stock} / ${o.max}`;
           const itemBox = el('div', { className: 'npc-shop-item' },
             el('img', { src: iconOf(o.item), alt: def.n }),
             el('div', { className: 'npc-shop-meta' },
               el('b', {}, def.n, scarce ? el('span', { className: 'npc-badge-scarce', textContent: '(escaso)' }) : null),
-              el('small', { textContent: soldOut ? 'Sin existencias (requiere materias primas)' : `Disponible: ${o.stock} / ${o.max}` })));
+              el('small', { textContent: limitHint })));
           bindTooltip(itemBox, o.item);
-          const canBuy1 = !soldOut && myCoins >= o.price;
-          const canBuy5 = o.stock >= 5 && myCoins >= o.price * 5;
-          return el('div', { className: `npc-shop-row${soldOut ? ' soldout' : ''}` },
+          return el('div', { className: `npc-shop-row${maxBuy < 1 ? ' soldout' : ''}` },
             itemBox,
             el('span', { className: 'npc-shop-price', textContent: `${o.price} oro` }),
             el('div', { className: 'npc-shop-actions' },
               !soldOut ? el('button', { type: 'button', className: 'npc-hist-btn', textContent: 'Historia', onclick: () => send({ t: 'provenanceOp', op: 'inspect', item: o.item, npcId: npc.id }) }) : null,
-              btn('Comprar', () => send({ t: 'npcOp', op: 'buy', id: npc.id, item: o.item, qty: 1, opId: makeOpId('npcbuy') }), !canBuy1),
-              o.max >= 6 ? btn('×5', () => send({ t: 'npcOp', op: 'buy', id: npc.id, item: o.item, qty: 5, opId: makeOpId('npcbuy') }), !canBuy5) : null));
+              createQtyControl({
+                el, key: `npcbuy_${npc.id}_${o.item}`, verb: 'Comprar', max: maxBuy, disabled: maxBuy < 1, compact: true,
+                summaryFn: q => [{ label: 'Total', value: `${q * o.price} oro` }],
+                onSubmit: (qty, opId) => send({ t: 'npcOp', op: 'buy', id: npc.id, item: o.item, qty, opId }),
+              })));
         }).filter(Boolean);
         tabBody = [
           el('h2', { textContent: 'Mercadería disponible' }),

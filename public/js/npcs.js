@@ -5,6 +5,7 @@ import { CITY_NPCS, CITY_NPC_BY_ID } from '/shared/npcs.js';
 import { height } from '/shared/world.js';
 import * as M from './models.js';
 import { buildVillageGardenBed } from './crops.js';
+import { createFireRig, updateFireRig } from './fire-fx.js';
 
 const { mat, mesh, texture, boxG, cylG, coneG, HD } = M;
 
@@ -100,17 +101,13 @@ export function buildCityWorkshops(scene) {
     mesh(boxG(0.42, 0.16, 0.26), iron, 0, 0.88, 0, forge);
     mesh(coneG(0.14, 0.36, 6), iron, 0.48, 0.84, 0, forge).rotation.z = -Math.PI / 2;
 
-    // Horno de forja a su izquierda (+x = -29.2)
+    // Horno de forja a su izquierda (+x = -29.2) con fuego realista, brasas, chispas y humo
     const fx = 2.8, fz = -0.4;
     mesh(boxG(1.9, 1.25, 1.5), stone, fx, 0.625, fz, forge);
     mesh(boxG(1.35, 2.6, 1.1), stone, fx, 1.95, fz - 0.15, forge);
-    const coals = mesh(boxG(1.1, 0.22, 0.75), ember, fx, 1.28, fz + 0.15, forge);
-    emberMeshes.push(coals);
-    if (HD) {
-      const fl = new THREE.PointLight('#ff8428', 3.4, 12, 1.7);
-      fl.position.set(fx, 1.65, fz + 0.3);
-      forge.add(fl);
-    }
+    const forgeFire = createFireRig('forja', { hd: HD, x: fx, y: 1.25, z: fz + 0.16, smokeOffsetY: 1.9 });
+    forge.add(forgeFire.group);
+    emberMeshes.push(forgeFire);
 
     // Barril de agua para templar acero (-34.2, -7.6) y armero (-34.6, -9.0)
     mesh(cylG(0.42, 0.44, 0.86, 10), darkWood, -2.2, 0.43, -0.4, forge);
@@ -169,7 +166,8 @@ export function buildCityWorkshops(scene) {
     group: g,
     update(t) {
       for (const em of emberMeshes) {
-        em.material.emissiveIntensity = 1.15 + Math.sin(t * 7.5) * 0.32;
+        if (em?.flamesGroup) updateFireRig(em, t, 1.0);
+        else if (em?.material) em.material.emissiveIntensity = 1.15 + Math.sin(t * 7.5) * 0.32;
       }
     },
   };

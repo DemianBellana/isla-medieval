@@ -14,6 +14,7 @@ const suites = [
   'test/npc-contracts.mjs',
   'test/e2e.mjs',
   'test/audit-fixes.mjs',
+  'test/fire-and-quantities.mjs',
 ];
 
 for (const suite of suites) {

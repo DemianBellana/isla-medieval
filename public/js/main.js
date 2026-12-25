@@ -7,6 +7,7 @@ import { ITEMS, NODES, PIECES, ANIMALS, PROFESSIONS, BOATS, FIRE } from '/shared
 import { step, floorAt } from '/shared/movement.js';
 import { boatBuoyancy, deckToWorld, helmPos } from '/shared/boats.js';
 import * as M from './models.js';
+import { updateFireRig } from './fire-fx.js';
 import { buildBoatMesh, buildCartMesh, CART_WHEEL_R, CART_FOLLOW_WALK, CART_FOLLOW_MOUNT } from './vehicles.js';
 import { createRetro } from './retro.js';
 import { createCameraController } from './character/camera.js';
@@ -1105,14 +1106,21 @@ renderer.setAnimationLoop(now => {
       u.body.rotation.set(u.pitch, 0, u.roll);
     }
     for (const s of S.structures.values()) {
-      if (s.fire) {
-        const left = fireLeft(s), lit = s.fire.lit && left > 0;
-        const fl = s.mesh.getObjectByName('flame'), sm = s.mesh.getObjectByName('smoke');
-        if (fl) { fl.visible = lit; const k = left > FIRE.low ? 1 : .45; fl.scale.set(k, k * (1 + Math.sin(t * 13) * .25), k); fl.position.y = .1 + .35 * k; }
-        if (sm) { sm.visible = lit && left <= FIRE.dying; sm.children.forEach((q, i) => { const h = (t * .6 + i / 3) % 1; q.position.set(Math.sin(t + i * 2) * .12, .5 + h * 1.4, 0); q.scale.setScalar(.6 + h); }); }
-      }
       s.mesh.visible = Math.hypot(s.x - p.x, s.z - p.z) < 40 * S.cfg.view;
-      if (s.type === 'antorcha' || s.type === 'muelle_farol') { const fl = s.mesh.getObjectByName('flame'); if (fl) fl.scale.y = 1 + Math.sin(t * 13) * .25; }
+      const fireObj = s.mesh.getObjectByName('fireRig');
+      const rig = fireObj?.userData?.fireRig;
+      if (rig && s.mesh.visible) {
+        if (s.fire) {
+          const left = fireLeft(s), lit = s.fire.lit && left > 0;
+          const k = !lit ? 0 : left > FIRE.low ? 1 : 0.45;
+          updateFireRig(rig, t, k, { dyingSmoke: lit && left <= FIRE.dying });
+        } else if (s.type === 'horno') {
+          const active = !!(s.smeltActive || s.smelt?.job);
+          updateFireRig(rig, t, active ? 1.05 : 0.35);
+        } else {
+          updateFireRig(rig, t, 1.0);
+        }
+      }
     }
     fishing.update(S.pos, S.yaw, t, dt);
     netView.update(S.boats, t, dt, camera);

@@ -401,7 +401,7 @@ export const npcsSystem = {
     if (m.op === 'buy') {
       const item = String(m.item ?? '');
       const qty = Number(m.qty ?? 1);
-      if (!Number.isInteger(qty) || qty < 1 || qty > 10) fail('Cantidad inválida');
+      if (!Number.isInteger(qty) || qty < 1 || qty > 50) fail('Cantidad inválida (1 a 50)');
       const offer = def.stock.find(s => s.item === item);
       if (!offer || !ITEMS[item]) fail('Este comerciante no vende ese producto');
 

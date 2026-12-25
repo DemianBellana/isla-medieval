@@ -313,34 +313,90 @@ export const actions = {
     fail('Operación de equipamiento inválida');
   },
 
-  craft(sess, { recipe }) {
+  craft(sess, { recipe, qty = 1, opId = null }) {
     const c = sess.c, r = own(RECIPES, recipe);
+    const n = Number(qty ?? 1);
+    if (!Number.isInteger(n) || n < 1 || n > 50) fail('Cantidad inválida (1 a 50)');
     if (r.prof && c.profession !== r.prof) fail(`Solo alguien de ${r.prof} sabe fabricar esto. Comprale a otro jugador.`);
     if (r.lvl && levelOf(c.xp[r.prof]) < r.lvl) fail(`Necesitás nivel ${r.lvl} de ${r.prof}`);
     if (r.reqProf && r.reqLvl && levelOf(c.xp[r.reqProf]) < r.reqLvl) fail(`Receta bloqueada: necesitás nivel ${r.reqLvl} de ${r.reqProf} (tenés nivel ${levelOf(c.xp[r.reqProf])})`);
-    if (r.station && !this.structuresNear(c.x, c.z).some(s => s.type === r.station && (s.type !== 'fogata' || this.isLit(s)) && d2(s, c) < 4)) fail(r.station === 'fogata' ? 'Necesitás estar junto a una fogata encendida' : `Necesitás estar junto a: ${PIECES[r.station].n}`);
-    const out = { [recipe]: r.out ?? 1, ...r.also };
-    if (!this.cooldown(sess, 'craft', 0.5)) return;
-    this.room(c, out, r.in);
-    const consumedCraft = this.take(c, r.in, { note: `Usado para fabricar ${ITEMS[recipe].n}` });
-    for (const k of Object.keys(r.in)) if (!c.inv[k] && c.dur) delete c.dur[k];
-    this.addXp(c, r.prof ?? r.xp ?? 'carpinteria', 3);
-    this.grantXp(c, r.station ? 20 : 12, 'fabricación', 'craft');
-    this.give(c, out, {
-      originKind: 'craft',
-      actorKind: 'player',
-      actorId: c.id,
-      actorName: c.name,
-      crafterKind: 'player',
-      crafterId: c.id,
-      crafterName: c.name,
-      biome: biome(c.x, c.z),
-      lineage: consumedCraft,
-      meta: { recipe, station: r.station || 'mano' },
-      note: `Fabricado por ${c.name}`,
-    });
-    this.onTutorialCraft?.(c, recipe, out);
-    this.note(sess, `Fabricaste ${ITEMS[recipe].n}`);
+    let stationStruct = null;
+    if (r.station) {
+      stationStruct = this.structuresNear(c.x, c.z).find(s => s.type === r.station && (s.type !== 'fogata' || this.isLit(s)) && d2(s, c) < 4);
+      if (!stationStruct) fail(r.station === 'fogata' ? 'Necesitás estar junto a una fogata encendida' : `Necesitás estar junto a: ${PIECES[r.station].n}`);
+    }
+
+    const runCraft = () => {
+      // Validación de combustible en fogata al cocinar varias unidades (5 s por unidad)
+      const COOK_FUEL_SECS = 5;
+      if (r.station === 'fogata' && stationStruct) {
+        const fLeft = Math.max(0, (stationStruct.fire?.end ?? 0) - this.time);
+        const maxByFuel = Math.floor(fLeft / COOK_FUEL_SECS);
+        if (n > 1 && fLeft < n * COOK_FUEL_SECS) {
+          fail(maxByFuel > 0
+            ? `Combustible insuficiente en la fogata: alcanza para ${maxByFuel} unidades como máximo`
+            : 'Combustible insuficiente en la fogata para cocinar esa cantidad');
+        }
+      }
+      // Calcular insumos totales y máximo por materiales si falta alguno
+      const totalIn = {};
+      let maxByMats = 50;
+      for (const [k, perUnit] of Object.entries(r.in)) {
+        const have = c.inv[k] ?? 0;
+        maxByMats = Math.min(maxByMats, Math.floor(have / perUnit));
+        totalIn[k] = perUnit * n;
+      }
+      if (maxByMats < n) {
+        fail(maxByMats > 0
+          ? `Te faltan materiales: solo podés fabricar hasta ${maxByMats}`
+          : 'Te faltan materiales suficientes');
+      }
+
+      const out = { [recipe]: (r.out ?? 1) * n };
+      if (r.also) for (const [k, v] of Object.entries(r.also)) out[k] = (out[k] ?? 0) + v * n;
+      this.room(c, out, totalIn);
+
+      const consumedCraft = this.take(c, totalIn, { note: `Usado para fabricar ${n}× ${ITEMS[recipe].n}` });
+      for (const k of Object.keys(r.in)) if (!c.inv[k] && c.dur) delete c.dur[k];
+
+      // Consumir combustible proporcional de la fogata al cocinar
+      if (r.station === 'fogata' && stationStruct?.fire?.lit) {
+        const fLeft = Math.max(0, (stationStruct.fire.end ?? 0) - this.time);
+        const burn = Math.min(fLeft, n * COOK_FUEL_SECS);
+        stationStruct.fire.end = Math.max(this.time, (stationStruct.fire.end ?? this.time) - burn);
+        stationStruct.fire.left = Math.max(0, stationStruct.fire.end - this.time);
+        if (stationStruct.fire.left <= 0) stationStruct.fire.lit = false;
+        this.structChanged(stationStruct);
+      }
+
+      this.addXp(c, r.prof ?? r.xp ?? 'carpinteria', 3 * n);
+      this.grantXp(c, (r.station ? 20 : 12) * n, 'fabricación', 'craft');
+      this.give(c, out, {
+        originKind: 'craft',
+        actorKind: 'player',
+        actorId: c.id,
+        actorName: c.name,
+        crafterKind: 'player',
+        crafterId: c.id,
+        crafterName: c.name,
+        biome: biome(c.x, c.z),
+        lineage: consumedCraft,
+        meta: { recipe, qty: n, station: r.station || 'mano' },
+        note: `Fabricado por ${c.name}`,
+      });
+      this.onTutorialCraft?.(c, recipe, out);
+      const totalProduced = (r.out ?? 1) * n;
+      this.note(sess, totalProduced > 1 ? `Fabricaste ${totalProduced}× ${ITEMS[recipe].n}` : `Fabricaste ${ITEMS[recipe].n}`);
+      return { ok: true, qty: n, out };
+    };
+
+    if (opId) {
+      const wrapped = this.withIdempotency(c.id, `craft:${recipe}`, opId, () => runCraft());
+      if (wrapped?.replayed) return;
+      return;
+    }
+    if (!this.cooldown(sess, 'craft', 0.45)) return;
+    runCraft();
   },
 
   build(sess, m) {

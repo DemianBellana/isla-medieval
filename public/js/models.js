@@ -5,6 +5,7 @@ import { createRiggedHumanoid, applyTool, applyEquipment } from './character/rig
 import { updateHumanoidAnimation, triggerAction, ANIM } from './character/animator.js';
 import { buildAnimal } from './animals.js';
 import { buildCropPlot, updateCropPlot as _updateCropPlot } from './crops.js';
+import { createFireRig } from './fire-fx.js';
 import { createFirstPersonRig } from './character/first-person.js';
 import { TOUCH } from './mobile.js';
 
@@ -319,8 +320,7 @@ export function structure(type) {
     mesh(cylG(.10, .13, 2.5, 7), bark(), 0, 1.25, 0, g);
     mesh(boxG(.75, .10, .10), bark(), .28, 2.42, 0, g);
     mesh(boxG(.28, .38, .28), ironM, .58, 2.15, 0, g);
-    const fl = mesh(boxG(.20, .26, .20), mat('#ffcf66', { emissive: '#ff9626' }), .58, 2.15, 0, g); fl.name = 'flame';
-    if (HD) { const pl = new THREE.PointLight('#ffbb55', 4.0, 16, 1.6); pl.position.set(.58, 2.1, 0); g.add(pl); }
+    g.add(createFireRig('muelle_farol', { hd: HD, x: .58, y: 2.02 }).group);
   } else if (type === 'muelle_amarra') {
     mesh(cylG(.20, .24, .85, 8), bark(), 0, .42, 0, g);
     mesh(cylG(.25, .25, .20, 8), mat('#c8a86a'), 0, .56, 0, g);
@@ -370,16 +370,17 @@ export function structure(type) {
   } else if (type === 'antorcha') {
     mesh(cylG(.06, .09, 1.65, 6), bark(), 0, .82, 0, g);
     mesh(cylG(.14, .09, .22, 6), ironM, 0, 1.68, 0, g);
-    const f = mesh(coneG(.13, .36, 5), mat('#ffba38', { emissive: '#ff6a00' }), 0, 1.92, 0, g); f.name = 'flame';
-    if (HD) { const pl = new THREE.PointLight('#ffaa44', 3.5, 14, 1.6); pl.position.set(0, 2.0, 0); g.add(pl); }
+    g.add(createFireRig('antorcha', { hd: HD, y: 1.76 }).group);
   } else if (type === 'taller') { mesh(boxG(1.8, .15, 1), W, 0, .85, 0, g); for (const x of [-.8, .8]) mesh(boxG(.15, .8, .8), bark(), x, .4, 0, g); mesh(boxG(.5, .2, .2), mat('#999999'), .3, 1.02, 0, g); }
-  else if (type === 'forja') { mesh(boxG(1.6, .9, 1.6), S, 0, .45, 0, g); mesh(boxG(.7, .1, .7), mat('#ff7a1a', { emissive: '#aa3300' }), 0, .95, 0, g); mesh(boxG(.5, 1.4, .5), S, -.5, 1.5, -.5, g); }
-  else if (type === 'horno') {
+  else if (type === 'forja') {
+    mesh(boxG(1.6, .9, 1.6), S, 0, .45, 0, g);
+    mesh(boxG(.5, 1.4, .5), S, -.5, 1.5, -.5, g);
+    g.add(createFireRig('forja', { hd: HD, y: .90, smokeOffsetY: 1.1 }).group);
+  } else if (type === 'horno') {
     mesh(cylG(.82, .98, 1.2, 8), brickS, 0, .6, 0, g);
     mesh(cylG(.44, .76, .75, 8), S, 0, 1.5, 0, g);
     mesh(cylG(.28, .34, .65, 7), S, 0, 2.1, 0, g);
-    const emb = mesh(boxG(.52, .42, .16), mat('#ff7e18', { emissive: '#cc3a00' }), 0, .42, .84, g);
-    emb.name = 'flame';
+    g.add(createFireRig('horno', { hd: HD, y: .22, z: .76, smokeOffsetY: 1.95 }).group);
   } else if (type === 'acunadora') {
     mesh(boxG(1.5, .82, 1.2), W, 0, .41, 0, g);
     for (const x of [-.58, .58]) mesh(boxG(.14, .88, .16), ironM, x, 1.22, 0, g);
@@ -390,9 +391,11 @@ export function structure(type) {
     const coins = mesh(cylG(.11, .11, .12, 8), mat('#f2c43a', { metalness: .85, roughness: .22 }), .42, .88, .28, g);
     coins.name = 'goldStack';
   }
-  else if (type === 'fogata') { for (let i = 0; i < 3; i++) { const l = mesh(cylG(.08, .08, .9), bark(), 0, .12, 0, g); l.rotation.set(0, i * 1.05, Math.PI / 2); } const f = mesh(coneG(.25, .7, 5), mat('#ffb030', { emissive: '#ff6600' }), 0, .45, 0, g); f.name = 'flame';
-    const sm = new THREE.Group(); sm.name = 'smoke'; sm.visible = false; g.add(sm);
-    for (let i = 0; i < 3; i++) mesh(boxG(.14, .14, .14), mat('#8d8a86', { transparent: true, opacity: .45 }), 0, .6, 0, sm); }
+  else if (type === 'fogata') {
+    for (let i = 0; i < 3; i++) { const l = mesh(cylG(.08, .08, .9), bark(), 0, .12, 0, g); l.rotation.set(0, i * 1.05, Math.PI / 2); }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; mesh(cylG(.11, .14, .16, 6), S, Math.cos(a) * .56, .08, Math.sin(a) * .56, g); }
+    g.add(createFireRig('fogata', { hd: HD, y: .08 }).group);
+  }
   else if (type === 'cultivo') { buildCropPlot(g, { mat, mesh, boxG, woodMat: W, hd: HD }); }
   else if (type === 'comedero') { mesh(boxG(1.6, .35, .7), W, 0, .3, 0, g); mesh(boxG(1.4, .1, .5), mat('#b9a03a'), 0, .5, 0, g); }
   else if (type === 'puesto') { mesh(boxG(2, .15, 1.2), W, 0, 1, 0, g); for (const x of [-.9, .9]) mesh(boxG(.14, 2.3, .14), bark(), x, 1.15, -.5, g); for (let i = 0; i < 5; i++) mesh(boxG(.4, .08, 1.5), mat(i % 2 ? '#e8e0c8' : '#b03a2e'), -.8 + i * .4, 2.35, 0, g); }

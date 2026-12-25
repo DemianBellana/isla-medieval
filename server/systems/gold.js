@@ -62,23 +62,51 @@ export const goldSystem = {
 
     if (m.op === 'fuel') {
       const k = typeof m.item === 'string' && Object.hasOwn(SMELT_FUEL, m.item) ? m.item : fail('Combustible inválido');
+      const reqQty = Number(m.qty ?? 1);
+      if (!Number.isInteger(reqQty) || reqQty < 1 || reqQty > 50) fail('Cantidad inválida (1 a 50)');
       if (sm.fuel >= SMELT_MAX_FUEL) fail('El horno ya tiene el máximo de combustible');
-      this.take(c, { [k]: 1 });
-      sm.fuel = Math.min(SMELT_MAX_FUEL, sm.fuel + SMELT_FUEL[k]);
+      const needUnits = Math.max(1, Math.ceil((SMELT_MAX_FUEL - sm.fuel) / SMELT_FUEL[k]));
+      const actualQty = Math.min(reqQty, needUnits, c.inv[k] ?? 0);
+      if (actualQty < 1) fail('No tenés ese combustible');
+      this.take(c, { [k]: actualQty });
+      sm.fuel = Math.min(SMELT_MAX_FUEL, sm.fuel + SMELT_FUEL[k] * actualQty);
       this.structChanged(s);
       return this.sendSmeltPanel(sess, s);
     }
 
     if (m.op === 'start') {
-      if (sm.job) fail('El horno ya está fundiendo una carga');
-      const rKey = typeof m.recipe === 'string' && Object.hasOwn(SMELT_RECIPES, m.recipe) ? m.recipe : fail('Receta de fundición inválida');
-      const rec = SMELT_RECIPES[rKey];
-      const dur = smeltDuration(rec.secs, levelOf(c.xp.fundicion));
-      if (sm.fuel < dur) fail(`Necesitás al menos ${dur} s de combustible (tenés ${Math.floor(sm.fuel)} s)`);
-      const consumedOre = this.take(c, rec.in, { note: `Fundición de ${ITEMS[rec.out].n}` });
-      sm.job = { recipe: rKey, out: rec.out, dur, left: dur, owner: c.id, ownerName: c.name, xp: rec.xp, lineage: consumedOre };
-      this.structChanged(s);
-      this.note(sess, `Fundición iniciada: ${ITEMS[rec.out].n} (${dur} s)`);
+      const qty = Number(m.qty ?? 1);
+      if (!Number.isInteger(qty) || qty < 1 || qty > 50) fail('Cantidad inválida (1 a 50)');
+      const runStart = () => {
+        if (sm.job) fail('El horno ya está fundiendo una carga');
+        const rKey = typeof m.recipe === 'string' && Object.hasOwn(SMELT_RECIPES, m.recipe) ? m.recipe : fail('Receta de fundición inválida');
+        const rec = SMELT_RECIPES[rKey];
+        const dur = smeltDuration(rec.secs, levelOf(c.xp.fundicion));
+        const totalFuel = dur * qty;
+        const maxByFuel = Math.floor(sm.fuel / dur);
+        if (sm.fuel < totalFuel) {
+          fail(maxByFuel > 0
+            ? `Combustible insuficiente: alcanza para fundir ${maxByFuel} como máximo (${Math.floor(sm.fuel)} s)`
+            : `Necesitás al menos ${dur} s de combustible (tenés ${Math.floor(sm.fuel)} s)`);
+        }
+        const totalIn = {};
+        for (const [k, per] of Object.entries(rec.in)) totalIn[k] = per * qty;
+        const consumedOre = this.take(c, totalIn, { note: `Fundición de ${qty}× ${ITEMS[rec.out].n}` });
+        sm.job = {
+          recipe: rKey, out: rec.out, dur, left: dur,
+          batchTotal: qty, batchLeft: qty,
+          owner: c.id, ownerName: c.name, xp: rec.xp, lineage: consumedOre,
+        };
+        this.structChanged(s);
+        this.note(sess, qty > 1 ? `Fundición iniciada: ${qty}× ${ITEMS[rec.out].n} (${totalFuel} s)` : `Fundición iniciada: ${ITEMS[rec.out].n} (${dur} s)`);
+        return { ok: true, qty };
+      };
+      if (m.opId) {
+        const wrapped = this.withIdempotency(c.id, `smelt_start:${s.id}`, m.opId, () => runStart());
+        if (wrapped?.replayed) return this.sendSmeltPanel(sess, s);
+      } else {
+        runStart();
+      }
       return this.sendSmeltPanel(sess, s);
     }
 
@@ -187,7 +215,13 @@ export const goldSystem = {
             const os = this.online.get(owner.id);
             if (os) this.note(os, `🔥 Horno listo: +1 ${ITEMS[job.out].n}`);
           }
-          sm.job = null;
+          const rem = (job.batchLeft ?? 1) - 1;
+          if (rem > 0) {
+            job.batchLeft = rem;
+            job.left = job.dur;
+          } else {
+            sm.job = null;
+          }
           this.structChanged(s);
         } else {
           this.store.save('structures', s);
