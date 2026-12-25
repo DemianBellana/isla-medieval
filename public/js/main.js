@@ -8,6 +8,7 @@ import { step, floorAt } from '/shared/movement.js';
 import { boatBuoyancy, deckToWorld, helmPos } from '/shared/boats.js';
 import * as M from './models.js';
 import { updateFireRig } from './fire-fx.js';
+import { disposeOwned } from './perf-utils.js';
 import { buildBoatMesh, buildCartMesh, CART_WHEEL_R, CART_FOLLOW_WALK, CART_FOLLOW_MOUNT } from './vehicles.js';
 import { createRetro } from './retro.js';
 import { createCameraController } from './character/camera.js';
@@ -341,7 +342,7 @@ function syncEntities(map, rows, make, update) {
     if (v.fresh) { v.mesh.position.set(v.tx, v.ty ?? height(v.tx, v.tz), v.tz); v.fresh = false; }
     seen.add(r[0]);
   }
-  for (const [id, v] of map) if (!seen.has(id)) { scene.remove(v.mesh); v.label?.remove(); map.delete(id); }
+  for (const [id, v] of map) if (!seen.has(id)) { scene.remove(v.mesh); disposeOwned(v.mesh); v.label?.remove(); map.delete(id); }
 }
 
 const handlers = {
@@ -1015,7 +1016,8 @@ renderer.setAnimationLoop(now => {
       M.animateHumanoid(o.mesh, o.driving ? M.ANIM.IDLE : o.anim, t, dt, { yaw: o.mesh.rotation.y, pitch: o.pitch ?? 0 });
       v3.copy(o.mesh.position); v3.y += 2.2; v3.project(camera);
       const show = v3.z < 1 && o.mesh.position.distanceTo(camera.position) < 40;
-      o.label.style.cssText = show ? `left:${(v3.x + 1) * 50}%;top:${(1 - v3.y) * 50}%` : 'display:none';
+      if (show) { o.label.style.cssText = `left:${(v3.x + 1) * 50}%;top:${(1 - v3.y) * 50}%`; o._lblVis = true; }
+      else if (o._lblVis !== false) { o.label.style.cssText = 'display:none'; o._lblVis = false; }
     }
     for (const a of S.animals.values()) {
       const y = floorAt(a.tx, a.tz, height(a.tx, a.tz), []) + (a.act === 'climb' ? 1.7 : 0);
@@ -1035,10 +1037,12 @@ renderer.setAnimationLoop(now => {
     for (const b of S.bags.values()) {
       b.mesh.position.set(b.tx, b.ty, b.tz);
       if (b.isDeathBag) {
-        const ring = b.mesh.getObjectByName('beaconRing');
-        const beam = b.mesh.getObjectByName('beaconBeam');
-        if (ring) { const sc = 0.94 + Math.sin(t * 3.2) * 0.08; ring.scale.set(sc, sc, 1); }
-        if (beam) beam.material.opacity = 0.18 + Math.sin(t * 2.5) * 0.07;
+        if (b._ring === undefined) {
+          b._ring = b.mesh.getObjectByName('beaconRing') ?? null;
+          b._beam = b.mesh.getObjectByName('beaconBeam') ?? null;
+        }
+        if (b._ring) { const sc = 0.94 + Math.sin(t * 3.2) * 0.08; b._ring.scale.set(sc, sc, 1); }
+        if (b._beam) b._beam.material.opacity = 0.18 + Math.sin(t * 2.5) * 0.07;
       } else {
         b.mesh.rotation.y = t;
       }

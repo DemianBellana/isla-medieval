@@ -367,6 +367,10 @@ export class Game {
     // desconectarse en pleno combate deja daño: evita escapar cerrando el navegador
     if (!shutdown && !sess.c.dead && this.time - (sess.c.lastHit ?? -99) < 10) this.die(sess.c, 'huyó del combate');
     this.online.delete(sess.c.id);
+    if (this._npcChatHist) {
+      const suffix = `:${sess.c.id}`;
+      for (const k of this._npcChatHist.keys()) if (k.endsWith(suffix)) this._npcChatHist.delete(k);
+    }
     this.store.save('characters', sess.c);
     this.persist();
     this.broadcast({ t: 'chat', from: '', text: `${sess.c.name} se desconectó` });
@@ -376,6 +380,8 @@ export class Game {
   subscribe(sess) {
     const sx = sectorOf(sess.c.x), sz = sectorOf(sess.c.z);
     const curSec = `${sx},${sz}`;
+    if (sess._secKey === curSec && sess.known.size > 0) return;
+    sess._secKey = curSec;
     this.ensureProgression(sess.c);
     if (!sess.c.visited.includes(curSec)) {
       sess.c.visited.push(curSec);
@@ -608,6 +614,7 @@ export class Game {
     this.send(sess, { t: 'teleport', x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: sess.pitch });
     this.near(c.x, c.z, { t: 'swing', id: c.id, kind: 'respawn' });
     this.status(sess);
+    sess._secKey = null;
     this.subscribe(sess);
     const myBags = [...this.store.bags.values()].filter(b => b.isDeathBag && b.owner === c.id);
     if (myBags.length) {

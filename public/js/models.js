@@ -6,6 +6,41 @@ import { updateHumanoidAnimation, triggerAction, ANIM } from './character/animat
 import { buildAnimal } from './animals.js';
 import { buildCropPlot, updateCropPlot as _updateCropPlot } from './crops.js';
 import { createFireRig } from './fire-fx.js';
+
+function combineGeos(items) {
+  const parts = items.map(([g, x, y, z]) => {
+    const c = (g.index ? g.toNonIndexed() : g.clone());
+    c.translate(x, y, z);
+    return c;
+  });
+  let total = 0, hasUv = true, hasCol = true;
+  for (const p of parts) {
+    total += p.attributes.position.count;
+    if (!p.attributes.uv) hasUv = false;
+    if (!p.attributes.color) hasCol = false;
+  }
+  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3);
+  const uv = hasUv ? new Float32Array(total * 2) : null;
+  const col = hasCol ? new Float32Array(total * 3) : null;
+  let off = 0;
+  for (const p of parts) {
+    const cnt = p.attributes.position.count;
+    pos.set(p.attributes.position.array, off * 3);
+    if (!p.attributes.normal) p.computeVertexNormals();
+    nor.set(p.attributes.normal.array, off * 3);
+    if (uv) uv.set(p.attributes.uv.array, off * 2);
+    if (col) col.set(p.attributes.color.array, off * 3);
+    off += cnt;
+    p.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (uv) out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.computeBoundingSphere();
+  return out;
+}
 import { createFirstPersonRig } from './character/first-person.js';
 import { TOUCH } from './mobile.js';
 
@@ -214,23 +249,25 @@ export function nodeParts(type) {
   if (HD) {
     const trunk = (h, a, b) => [cylG(a, b, h, 10), bark(), 0, h / 2, 0];
     if (type === 'arbol') return [trunk(4.2, .14, .36), [crown(1.9, 3.6, 130, 1), (seasonalMats.tree ??= foliage('#5d7a33', 'tree')), 0, 4.4, 0]];
-    if (type === 'frutal') return [trunk(2, .15, .3), [crown(1.7, 1.8, 90, 2), (seasonalMats.fruit ??= foliage('#6f8f3a', 'fruit')), 0, 2.8, 0], [ico(.13), mat('#c9372a'), .9, 2.3, .9], [ico(.13), mat('#c9372a'), -1.1, 2.7, .5], [ico(.13), mat('#d98a2b'), .2, 2.1, -1.3]];
-    if (type === 'piedrita') return [[rockG(.2), stone(), 0, .09, 0], [rockG(.13), stone(), .32, .06, .14], [rockG(.1), stone(), -.22, .05, .25]];
+    if (type === 'frutal') return [
+      trunk(2, .15, .3),
+      [crown(1.7, 1.8, 90, 2), (seasonalMats.fruit ??= foliage('#6f8f3a', 'fruit')), 0, 2.8, 0],
+      [cached('hd_fruits', () => combineGeos([[ico(.13), .9, 2.3, .9], [ico(.13), -1.1, 2.7, .5], [ico(.13), .2, 2.1, -1.3]])), mat('#c9372a'), 0, 0, 0],
+    ];
+    if (type === 'piedrita') return [[cached('hd_pebbles', () => combineGeos([[rockG(.2), 0, .09, 0], [rockG(.13), .32, .06, .14], [rockG(.1), -.22, .05, .25]])), stone(), 0, 0, 0]];
     if (type === 'arbusto') return [
       [crown(.78, .82, 36, 3), (seasonalMats.bush ??= foliage('#587535', 'bush')), 0, .50, 0],
-      [ico(.075), mat('#7a2f6e'), .42, .68, .34],
-      [ico(.065), mat('#6b2a88'), .35, .74, .26],
-      [ico(.075), mat('#8a3062'), -.38, .80, .28],
-      [ico(.065), mat('#6b2a88'), -.32, .62, -.34],
-      [ico(.070), mat('#7a2f6e'), .24, .82, -.30],
-      [ico(.060), mat('#8a3062'), -.16, .66, .42],
+      [cached('hd_berries', () => combineGeos([
+        [ico(.075), .42, .68, .34], [ico(.065), .35, .74, .26], [ico(.075), -.38, .80, .28],
+        [ico(.065), -.32, .62, -.34], [ico(.070), .24, .82, -.30], [ico(.060), -.16, .66, .42],
+      ])), mat('#7a2f6e'), 0, 0, 0],
     ];
-    if (type === 'hierba') return [[tuft().geo, tuft().mat, 0, 0, 0], [tuft().geo, tuft().mat, .35, 0, .25], [tuft().geo, tuft().mat, -.3, 0, -.2]];
+    if (type === 'hierba') return [[cached('hd_herbs', () => combineGeos([[tuft().geo, 0, 0, 0], [tuft().geo, .35, 0, .25], [tuft().geo, -.3, 0, -.2]])), tuft().mat, 0, 0, 0]];
     if (type === 'roca') return [[rockG(1), stone(), 0, .35, 0]];
-    if (type === 'hierro') return [[rockG(1), mat('#ffffff', { map: texture('ore', [112, 92, 84], 60) }), 0, .35, 0], [rockG(.3), mat('#b9713d', { metalness: .5, roughness: .5 }), .65, .8, .3], [rockG(.24), mat('#b9713d', { metalness: .5, roughness: .5 }), -.5, .9, -.45]];
+    if (type === 'hierro') return [[rockG(1), mat('#ffffff', { map: texture('ore', [112, 92, 84], 60) }), 0, .35, 0], [cached('hd_ore_fe', () => combineGeos([[rockG(.3), .65, .8, .3], [rockG(.24), -.5, .9, -.45]])), mat('#b9713d', { metalness: .5, roughness: .5 }), 0, 0, 0]];
     if (type === 'cobre') return [[rockG(1), mat('#ffffff', { map: texture('ore_cu', [104, 108, 98], 55) }), 0, .35, 0], [rockG(.28), mat('#cc6c34', { metalness: .65, roughness: .4 }), .62, .78, .28], [rockG(.22), mat('#5ea382', { metalness: .2, roughness: .7 }), -.52, .86, -.38]];
-    if (type === 'plata') return [[rockG(1), mat('#ffffff', { map: texture('ore_ag', [82, 86, 94], 55) }), 0, .35, 0], [rockG(.26), mat('#dfe8f4', { metalness: .82, roughness: .25 }), .62, .82, .25], [rockG(.22), mat('#cfdce8', { metalness: .82, roughness: .25 }), -.48, .92, -.42]];
-    if (type === 'oro') return [[rockG(1), mat('#ffffff', { map: texture('ore_au', [74, 68, 58], 55) }), 0, .35, 0], [rockG(.28), mat('#f2c238', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), .6, .82, .32], [rockG(.22), mat('#ffd452', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), -.48, .9, -.4], [rockG(.18), mat('#f2c238', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), .1, 1.05, -.25]];
+    if (type === 'plata') return [[rockG(1), mat('#ffffff', { map: texture('ore_ag', [82, 86, 94], 55) }), 0, .35, 0], [cached('hd_ore_ag', () => combineGeos([[rockG(.26), .62, .82, .25], [rockG(.22), -.48, .92, -.42]])), mat('#dfe8f4', { metalness: .82, roughness: .25 }), 0, 0, 0]];
+    if (type === 'oro') return [[rockG(1), mat('#ffffff', { map: texture('ore_au', [74, 68, 58], 55) }), 0, .35, 0], [cached('hd_ore_au', () => combineGeos([[rockG(.28), .6, .82, .32], [rockG(.22), -.48, .9, -.4], [rockG(.18), .1, 1.05, -.25]])), mat('#f2c238', { metalness: .88, roughness: .22, emissive: '#5a3d00' }), 0, 0, 0]];
   }
   switch (type) {
     case 'piedrita': return [[ico(.2), stone(), 0, .09, 0], [ico(.13), stone(), .32, .06, .14], [ico(.1), stone(), -.22, .05, .25]];
@@ -539,6 +576,7 @@ export function bag(isDeathBag = false) {
       new THREE.MeshBasicMaterial({ color: '#ffcb52', transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
     );
     ring.name = 'beaconRing';
+    ring.userData = { ownGeo: true, ownMat: true };
     ring.position.y = 0.04;
     g.add(ring);
     const beam = new THREE.Mesh(
@@ -546,6 +584,7 @@ export function bag(isDeathBag = false) {
       new THREE.MeshBasicMaterial({ color: '#ffd366', transparent: true, opacity: 0.24, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     beam.name = 'beaconBeam';
+    beam.userData = { ownGeo: true, ownMat: true };
     beam.position.y = 3.3;
     g.add(beam);
   } else {

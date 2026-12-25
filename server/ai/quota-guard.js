@@ -78,7 +78,12 @@ export function canCallExternalAi(db, playerKey = 'anon', nowMs = Date.now()) {
   }
 
   let pHits = playerMinuteHits.get(playerKey);
-  if (!pHits) { pHits = []; playerMinuteHits.set(playerKey, pHits); }
+  if (!pHits) {
+    if (playerMinuteHits.size > 500) {
+      for (const [k, arr] of playerMinuteHits) { pruneOld(arr, cutoff); if (!arr.length) playerMinuteHits.delete(k); }
+    }
+    pHits = []; playerMinuteHits.set(playerKey, pHits);
+  }
   pruneOld(pHits, cutoff);
   if (pHits.length >= lim.playerRpm) {
     return { ok: false, reason: 'player_rpm' };
@@ -108,7 +113,12 @@ export function recordExternalAiCall(db, { playerKey = 'anon', model = 'default'
   globalMinuteHits.push(nowMs);
 
   let pHits = playerMinuteHits.get(playerKey);
-  if (!pHits) { pHits = []; playerMinuteHits.set(playerKey, pHits); }
+  if (!pHits) {
+    if (playerMinuteHits.size > 500) {
+      for (const [k, arr] of playerMinuteHits) { pruneOld(arr, cutoff); if (!arr.length) playerMinuteHits.delete(k); }
+    }
+    pHits = []; playerMinuteHits.set(playerKey, pHits);
+  }
   pHits.push(nowMs);
 
   const day = todayKey(nowMs);

@@ -144,6 +144,7 @@ export function createFireRig(kind = 'fogata', { hd = true, x = 0, y = 0, z = 0,
   let emberBed = null;
   if (cfg.embers) {
     emberBed = new THREE.Mesh(A.emberGeo, A.emberMat.clone());
+    emberBed.userData = { ownMat: true };
     emberBed.scale.set(cfg.scale * 1.15, 1, cfg.scale * 1.15);
     emberBed.position.y = 0.04;
     group.add(emberBed);
@@ -192,6 +193,7 @@ export function createFireRig(kind = 'fogata', { hd = true, x = 0, y = 0, z = 0,
     });
     const holder = new THREE.Group();
     const p1 = new THREE.Mesh(A.smokeGeo, sMat);
+    p1.userData = { ownMat: true };
     const p2 = new THREE.Mesh(A.smokeGeo, sMat);
     p2.rotation.y = Math.PI / 2;
     holder.add(p1, p2);
