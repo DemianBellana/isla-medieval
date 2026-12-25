@@ -432,7 +432,16 @@ const handlers = {
         Object.assign(v, { id, tx: x, tz: z, yaw, young: !!young, owner, moving, hp: hp ?? 50, maxHp: maxHp ?? 50, hunger: hunger ?? 100, state: state ?? 0, ownerName: ownerName ?? '' });
         v.mesh.scale.setScalar(young ? .55 : 1);
       });
-    syncEntities(S.bags, m.bags, () => ({ mesh: M.bag() }), (v, [id, x, y, z]) => Object.assign(v, { id, tx: x, ty: y, tz: z }));
+    syncEntities(S.bags, m.bags, arr => ({ mesh: M.bag(Boolean(arr?.[4])), isDeathBag: Boolean(arr?.[4]) }), (v, [id, x, y, z, isDeath, owner, ownerName]) => {
+      const deathFlag = Boolean(isDeath);
+      if (v.isDeathBag !== deathFlag) {
+        scene.remove(v.mesh);
+        v.mesh = M.bag(deathFlag);
+        v.isDeathBag = deathFlag;
+        scene.add(v.mesh);
+      }
+      Object.assign(v, { id, tx: x, ty: y, tz: z, owner: owner || '', ownerName: ownerName || '' });
+    });
     syncEntities(S.boats, m.boats ?? [], r => ({ mesh: buildBoatMesh(r[1], !!r[14]), type: r[1], ty: 0 }),
       (v, [id, type, owner, ownerName, x, z, yaw, speed, hp, maxHp, anchored, sails, captain, crewCount, npc, net]) => {
         Object.assign(v, { id, type, owner, ownerName, tx: x, tz: z, yaw, speed, hp, maxHp, anchored: !!anchored, sails: !!sails, captain, crewCount, npc: !!npc, net });
@@ -556,7 +565,7 @@ function target() {
     const s = d + (1 - dot) * 4;
     if (s < score) { score = s; best = { kind, id, ...data }; }
   };
-  for (const v of S.bags.values()) consider('bag', v.id, v.tx, v.tz, 3, {});
+  for (const v of S.bags.values()) consider('bag', v.id, v.tx, v.tz, 3.6, { isDeathBag: v.isDeathBag, owner: v.owner, ownerName: v.ownerName });
   for (const v of S.boats.values()) { const sp = BOATS[v.type] ?? BOATS.balsa; consider('boat', v.id, v.tx, v.tz, Math.max(sp.len, sp.wid) + 3.2, { b: v }); }
   for (const v of S.carts.values()) consider('cart', v.id, v.tx, v.tz, 4.2, { ct: v });
   for (const v of S.animals.values()) consider('animal', v.id, v.tx, v.tz, 4, v);
@@ -589,7 +598,7 @@ function promptText(t) {
   if (S.boat && ITEMS[S.me?.equip]?.tool === 'red') return `[Espacio / clic] ${S.boats.get(S.boat.id)?.net ? 'Recoger la red' : 'Largar ' + ITEMS[S.me.equip].n}`;
   if (S.boat) return '[E] Bajar del barco · [F] Timón/Cubierta · [R] Bodega · [Espacio] Acción barco';
   if (!t) return '';
-  if (t.kind === 'bag') return '[E] Recoger bolsa';
+  if (t.kind === 'bag') return t.isDeathBag ? (t.owner === S.id ? '[E] Recuperar tus pertenencias' : `[E] Pertenencias de ${t.ownerName || 'jugador'}`) : '[E] Abrir bolsa';
   if (t.kind === 'boat') {
     const sp = BOATS[t.b.type] ?? BOATS.balsa;
     return `${sp.n} de ${t.b.ownerName} (${t.b.hp}/${t.b.maxHp} HP) · [E] Subir · [R] Bodega`;
@@ -627,7 +636,7 @@ function interact(shift = false) {
   }
   if (t.kind === 'boat') send({ t: 'boat', op: 'board', id: t.id });
   else if (t.kind === 'cart') send({ t: 'cart', op: 'hitch', id: t.id });
-  else if (t.kind === 'bag') { lastSwing = performance.now(); M.triggerAction(me, 'gather_ground'); fp.trigger('gather_ground'); send({ t: 'loot', id: t.id }); }
+  else if (t.kind === 'bag') { lastSwing = performance.now(); M.triggerAction(me, 'gather_ground'); fp.trigger('gather_ground'); send({ t: 'bagOp', op: 'open', id: t.id }); }
   else if (t.kind === 'node') {
     const eqTool = ITEMS[S.me?.equip]?.tool;
     const isGround = t.type === 'piedrita' || t.type === 'rama_seca';
@@ -1019,7 +1028,17 @@ renderer.setAnimationLoop(now => {
       h.mesh.position.copy(rider.position).y -= 0.75;
       h.mesh.rotation.y = rider.rotation.y;
     }
-    for (const b of S.bags.values()) { b.mesh.position.set(b.tx, b.ty, b.tz); b.mesh.rotation.y = t; }
+    for (const b of S.bags.values()) {
+      b.mesh.position.set(b.tx, b.ty, b.tz);
+      if (b.isDeathBag) {
+        const ring = b.mesh.getObjectByName('beaconRing');
+        const beam = b.mesh.getObjectByName('beaconBeam');
+        if (ring) { const sc = 0.94 + Math.sin(t * 3.2) * 0.08; ring.scale.set(sc, sc, 1); }
+        if (beam) beam.material.opacity = 0.18 + Math.sin(t * 2.5) * 0.07;
+      } else {
+        b.mesh.rotation.y = t;
+      }
+    }
     const cartStructs = [...S.structures.values()];
     for (const ct of S.carts.values()) {
       const u = ct.mesh.userData;

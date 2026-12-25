@@ -752,29 +752,119 @@ export const actions = {
     }
   },
 
-  loot(sess, { id }) {
-    const c = sess.c, b = this.store.bags.get(String(id));
-    if (!b || d2(b, c) > 3) fail('La bolsa está lejos');
-    const inv = b.inv ?? {};
-    const { fits, rest } = this.splitByCapacity(c, inv);
-    if (Object.keys(inv).length && !Object.keys(fits).length && !(b.gold > 0)) this.room(c, inv);
-    if (Object.keys(fits).length) {
-      this.provTransfer('bag', b.id, 'player', c.id, fits, { eventType: 'loot_bag', note: 'Recogido de bolsa en suelo' });
-      this.give(c, fits, false);
+  sendBagPanel(sess, b) {
+    this.send(sess, {
+      t: 'panel',
+      kind: 'bolsa',
+      bag: {
+        id: b.id,
+        owner: b.owner ?? '',
+        ownerName: b.ownerName ?? '',
+        cause: b.cause ?? '',
+        isDeathBag: Boolean(b.isDeathBag || b.fromPlayer),
+        x: Math.round(b.x),
+        z: Math.round(b.z),
+        inv: { ...(b.inv ?? {}) },
+        gold: b.gold ?? 0,
+      },
+    });
+  },
+
+  bagOp(sess, m = {}) {
+    const c = sess.c, bagId = String(m.id ?? '');
+    if (!bagId) fail('Bolsa inválida');
+    const b = this.store.bags.get(bagId);
+    if (!b || d2(b, c) > 3.8) fail('La bolsa está lejos o ya fue recogida');
+
+    if (m.op === 'open') return this.sendBagPanel(sess, b);
+
+    if (m.op === 'takeAll') {
+      this.loot(sess, { id: bagId, opId: m.opId });
+      const rem = this.store.bags.get(bagId);
+      if (rem) this.sendBagPanel(sess, rem);
+      else this.send(sess, { t: 'panel', kind: 'close' });
+      return;
     }
-    if (b.gold > 0) {
-      c.coins += b.gold;
-      this.recordGold(c, b.gold, 'Botín de bolsa');
-      b.gold = 0;
-      this.invChanged(c);
+
+    if (m.op === 'take') {
+      const item = String(m.item ?? '');
+      const reqQty = Number(m.qty ?? 1);
+      if (!ITEMS[item] || !Number.isInteger(reqQty) || reqQty < 1 || reqQty > 999) fail('Cantidad inválida');
+      const runTake = () => withResourceLock(`bag:${bagId}`, () => {
+        const curBag = this.store.bags.get(bagId);
+        if (!curBag || d2(curBag, c) > 3.8) fail('La bolsa ya no está disponible');
+        const have = curBag.inv?.[item] ?? 0;
+        if (have < 1) fail('Ese objeto ya no está en la bolsa');
+        const want = Math.min(have, reqQty);
+        const { fits } = this.splitByCapacity(c, { [item]: want });
+        const takeQty = fits[item] ?? 0;
+        if (takeQty < 1) this.room(c, { [item]: 1 }); // arroja mensaje claro de peso
+        this.provTransfer('bag', curBag.id, 'player', c.id, { [item]: takeQty }, { eventType: 'loot_bag', note: 'Recuperado de bolsa en suelo' });
+        this.give(c, { [item]: takeQty }, false);
+        const left = have - takeQty;
+        if (left > 0) curBag.inv[item] = left;
+        else delete curBag.inv[item];
+        const hasMore = Object.keys(curBag.inv ?? {}).length > 0 || (curBag.gold ?? 0) > 0;
+        if (hasMore) this.store.save('bags', curBag);
+        else this.store.remove('bags', curBag.id);
+        this.store.flush();
+        this.near(c.x, c.z, { t: 'swing', id: c.id, kind: 'gather_ground' });
+        this.note(sess, takeQty < want
+          ? `Recuperaste ${takeQty}× ${ITEMS[item].n} (el resto quedó en la bolsa por peso)`
+          : `Recuperaste ${takeQty}× ${ITEMS[item].n}`);
+        return { ok: true, takeQty };
+      });
+      if (m.opId) {
+        const wrapped = this.withIdempotency(c.id, `bag_take:${bagId}`, m.opId, () => runTake());
+        if (wrapped?.replayed) return;
+      } else {
+        runTake();
+      }
+      const rem = this.store.bags.get(bagId);
+      if (rem) this.sendBagPanel(sess, rem);
+      else this.send(sess, { t: 'panel', kind: 'close' });
+      return;
     }
-    if (Object.keys(rest).length) {
-      b.inv = rest;
-      this.store.save('bags', b);
-      this.note(sess, 'Recogiste lo que podías cargar; el resto sigue en la bolsa');
-    } else this.store.remove('bags', b.id);
-    this.near(c.x, c.z, { t: 'swing', id: c.id, kind: 'gather_ground' });
-    this.store.flush();
+
+    fail('Acción de bolsa inválida');
+  },
+
+  loot(sess, { id, opId = null }) {
+    const c = sess.c, bagId = String(id ?? '');
+    const runLoot = () => withResourceLock(`bag:${bagId}`, () => {
+      const b = this.store.bags.get(bagId);
+      if (!b || d2(b, c) > 3.8) fail('La bolsa está lejos');
+      const inv = b.inv ?? {};
+      const { fits, rest } = this.splitByCapacity(c, inv);
+      if (Object.keys(inv).length && !Object.keys(fits).length && !(b.gold > 0)) this.room(c, inv);
+      if (Object.keys(fits).length) {
+        this.provTransfer('bag', b.id, 'player', c.id, fits, { eventType: 'loot_bag', note: 'Recogido de bolsa en suelo' });
+        this.give(c, fits, false);
+      }
+      if (b.gold > 0) {
+        c.coins += b.gold;
+        this.recordGold(c, b.gold, 'Botín de bolsa');
+        b.gold = 0;
+        this.invChanged(c);
+      }
+      if (Object.keys(rest).length) {
+        b.inv = rest;
+        this.store.save('bags', b);
+        this.note(sess, 'Recogiste lo que podías cargar; el resto sigue en la bolsa');
+      } else {
+        this.store.remove('bags', b.id);
+        this.note(sess, 'Recuperaste todas las pertenencias de la bolsa');
+      }
+      this.near(c.x, c.z, { t: 'swing', id: c.id, kind: 'gather_ground' });
+      this.store.flush();
+      return { ok: true };
+    });
+    if (opId) {
+      const wrapped = this.withIdempotency(c.id, `bag_loot:${bagId}`, opId, () => runLoot());
+      if (wrapped?.replayed) return;
+      return;
+    }
+    runLoot();
   },
 
   perm(sess, { name, allow }) {

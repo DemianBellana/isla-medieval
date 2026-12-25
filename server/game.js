@@ -550,17 +550,35 @@ export class Game {
     if (c.dead) return;
     c.dead = true; c.hp = 0;
     this.cancelTrade(c.id, 'El otro jugador murió');
-    if (Object.keys(c.inv).length) {                       // el inventario cae en una bolsa
+    let deathBag = null;
+    if (Object.keys(c.inv).length) {                       // el inventario cae en una bolsa persistente en SQLite
       const dropped = { ...c.inv };
-      const bag = { id: randomUUID(), x: c.x, y: floorAt(c.x, c.z, c.y, this.structuresNear(c.x, c.z)), z: c.z, inv: dropped, born: this.time, fromPlayer: true };
-      this.store.save('bags', bag);
-      this.provTransfer('player', c.id, 'bag', bag.id, dropped, { eventType: 'drop_bag', note: `Caído al morir (${cause})` });
+      deathBag = {
+        id: randomUUID(),
+        x: c.x,
+        y: floorAt(c.x, c.z, c.y, this.structuresNear(c.x, c.z)),
+        z: c.z,
+        inv: dropped,
+        born: this.time,
+        createdAt: Date.now(),
+        fromPlayer: true,
+        isDeathBag: true,
+        owner: c.id,
+        ownerName: c.name,
+        cause: String(cause || 'muerte'),
+      };
+      this.store.save('bags', deathBag);
+      this.provTransfer('player', c.id, 'bag', deathBag.id, dropped, { eventType: 'drop_bag', note: `Caído al morir (${cause})` });
       c.inv = {}; c.invSlots = {}; c.hotbar = null; c.equip = null; c.armor = null; c.gear = {};
     }
     this.invChanged(c);
     this.store.flush();
     const s = this.online.get(c.id);
-    if (s) { this.leaveBoat(s); this.releaseCart(s); s.mount = null; s.anim = 7; this.send(s, { t: 'dead', cause }); }
+    if (s) {
+      this.leaveBoat(s); this.releaseCart(s); s.mount = null; s.anim = 7;
+      this.send(s, { t: 'dead', cause, bag: deathBag ? { id: deathBag.id, x: Math.round(deathBag.x), z: Math.round(deathBag.z) } : null });
+      if (deathBag) this.note(s, `Tus pertenencias quedaron en X:${Math.round(deathBag.x)} Z:${Math.round(deathBag.z)}. Volvé a recuperarlas.`);
+    }
     this.broadcast({ t: 'chat', from: '', text: `${c.name} murió por ${cause}` });
   }
   respawn(sess) {
@@ -577,6 +595,11 @@ export class Game {
     this.near(c.x, c.z, { t: 'swing', id: c.id, kind: 'respawn' });
     this.status(sess);
     this.subscribe(sess);
+    const myBags = [...this.store.bags.values()].filter(b => b.isDeathBag && b.owner === c.id);
+    if (myBags.length) {
+      const last = myBags[myBags.length - 1];
+      this.note(sess, `Recordatorio: tu bolsa de pertenencias sigue en X:${Math.round(last.x)} Z:${Math.round(last.z)}`);
+    }
   }
 
   // ---------- bucle ----------
@@ -603,7 +626,8 @@ export class Game {
         this.store.remove('nodes', n.id);
         if (this.gone.delete(n.id)) this.broadcast({ t: 'node', id: n.id, gone: false });
       }
-      for (const b of this.store.bags.values()) if (this.time - b.born > (b.fromPlayer ? 1800 : 60)) {
+      // Solo expiran (60 s) las bolsas no-jugador (animales/mundo). Las bolsas de jugadores permanecen hasta ser recuperadas.
+      for (const b of this.store.bags.values()) if (!b.fromPlayer && !b.isDeathBag && this.time - b.born > 60) {
         if (b.inv) this.provConsume('bag', b.id, b.inv, { finalStatus: 'destroyed', eventType: 'destroyed', note: 'Bolsa expirada en el suelo' });
         if (b.gold > 0) this.postGoldEntry({ txType: 'destroy', debitAcct: `struct:bag:${b.id}`, creditAcct: 'sink:destroyed', amount: b.gold, category: 'bag_expired', reason: 'Oro perdido en una bolsa que expiró' });
         this.store.remove('bags', b.id);
@@ -635,7 +659,11 @@ export class Game {
         const ownerName = a.owner ? (this.store.characters.get(a.owner)?.name ?? '') : '';
         animals.push([a.id, a.type, r(a.x), r(a.z), r(a.yaw), a.young ? 1 : 0, a.owner, a.moving ? 1 : 0, Math.ceil(a.hp), def?.hp ?? 50, Math.round(a.hunger), st, ownerName, a.act ?? '']);
       }
-      for (const b of this.store.bags.values()) if (close(b, me.c)) bags.push([b.id, r(b.x), r(b.y), r(b.z)]);
+      for (const b of this.store.bags.values()) {
+        if (close(b, me.c) || (b.isDeathBag && b.owner === me.c.id)) {
+          bags.push([b.id, r(b.x), r(b.y), r(b.z), b.isDeathBag ? 1 : 0, b.owner ?? '', b.ownerName ?? '']);
+        }
+      }
       for (const bt of this.store.boats.values()) if (close(bt, me.c) || bt.owner === me.c.id)
         boats.push([bt.id, bt.type, bt.owner, bt.ownerName, r(bt.x), r(bt.z), r(bt.yaw), r(bt.speed ?? 0), Math.ceil(bt.hp), bt.maxHp, bt.anchored ? 1 : 0, bt.sails ? 1 : 0, bt.captain ?? null, (bt.crew ?? []).length, bt.npc ? 1 : 0,
           bt.net ? [bt.net.phase, NETS[bt.net.key].tier, r(bt.net.n / NETS[bt.net.key].cap), r(this.time - bt.net.at)] : null]);

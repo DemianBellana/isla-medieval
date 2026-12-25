@@ -525,9 +525,33 @@ export function animal(type) {
   if (type === 'gallina' || type === 'mono') return buildFauna(type, { mat, mesh });
   return buildAnimal(type, { mat, mesh, foot, coneG, cylG, kind: FEET[type] });
 }
-export function bag() {
+export function bag(isDeathBag = false) {
   const g = new THREE.Group();
-  mesh(ico(.35), mat('#c8a050'), 0, .3, 0, g); mesh(coneG(.15, .25, 5), mat('#8a6a30'), 0, .65, 0, g);
+  if (isDeathBag) {
+    // Mochila/bolsa de pertenencias de jugador con correas y baliza dorada reconocible
+    mesh(ico(.38), mat('#7a4b26', { roughness: 0.85 }), 0, .34, 0, g);
+    mesh(boxG(.54, .12, .54), mat('#4b2e16'), 0, .36, 0, g);
+    mesh(coneG(.17, .26, 6), mat('#9c6838'), 0, .70, 0, g);
+    mesh(boxG(.14, .10, .14), mat('#e0b44a', { metalness: 0.7, roughness: 0.3 }), 0, .54, .32, g);
+    // Anillo dorado en el suelo + haz translúcido suave para encontrar la bolsa fácilmente
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.74, 18).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#ffcb52', transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.name = 'beaconRing';
+    ring.position.y = 0.04;
+    g.add(ring);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.10, 0.32, 6.5, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#ffd366', transparent: true, opacity: 0.24, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    beam.name = 'beaconBeam';
+    beam.position.y = 3.3;
+    g.add(beam);
+  } else {
+    mesh(ico(.35), mat('#c8a050'), 0, .3, 0, g);
+    mesh(coneG(.15, .25, 5), mat('#8a6a30'), 0, .65, 0, g);
+  }
   return g;
 }
 export { mesh, boxG, cylG, coneG };

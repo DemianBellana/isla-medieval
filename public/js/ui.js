@@ -579,6 +579,7 @@ export function createUI(S, send, actions) {
 
   function close() { panel.classList.add('hidden'); panel.classList.remove('craft-mode', 'map-mode'); current = null; hideTooltip(); }
   function open(name, data) {
+    if (name === 'close') return close();
     actions.onPanelOpen?.();
     current = { name, data };
     panel.classList.add('hidden');
@@ -718,6 +719,43 @@ export function createUI(S, send, actions) {
         offers.length ? null : el('p', { textContent: 'No hay publicaciones.' }),
         mineStall ? sellForm(stall) : null,
         stall && mineStall ? btn('Demoler puesto', () => { send({ t: 'demolish', id: stall }); close(); }) : null];
+    },
+    bolsa({ bag }) {
+      const entries = Object.entries(bag.inv ?? {}).filter(([, q]) => q > 0);
+      const freeW = Math.max(0, (S.me.maxWeight ?? 60) - (S.me.weight ?? 0));
+      const title = bag.isDeathBag
+        ? (bag.owner === S.id ? 'Tus pertenencias caídas' : `Pertenencias de ${bag.ownerName || 'jugador'}`)
+        : 'Bolsa en el suelo';
+      const sub = [
+        bag.cause ? `Causa: ${bag.cause}` : null,
+        `Ubicación: X:${bag.x} Z:${bag.z}`,
+        `Capacidad libre: ${freeW.toFixed(1)} kg`,
+        bag.gold > 0 ? `Oro en bolsa: ${bag.gold}` : null,
+      ].filter(Boolean).join(' · ');
+      return [
+        el('h2', { textContent: title }),
+        el('p', { style: 'font-size:12px;color:#d8c8a4', textContent: sub }),
+        el('div', { className: 'row' },
+          btn('Recuperar todo lo posible', () => send({ t: 'bagOp', op: 'takeAll', id: bag.id, opId: makeOpId('bagall') }), !entries.length && !(bag.gold > 0))),
+        entries.length
+          ? el('div', { className: 'npc-shop-list' }, ...entries.map(([k, q]) => {
+            const def = ITEMS[k];
+            if (!def) return null;
+            const itemW = def.w ?? 0;
+            const maxTake = itemW > 0 ? Math.min(q, Math.floor((freeW + 1e-6) / itemW)) : q;
+            return el('div', { className: `npc-shop-row${maxTake < 1 ? ' soldout' : ''}` },
+              el('div', { className: 'npc-shop-item' },
+                el('img', { src: iconOf(k), alt: def.n }),
+                el('div', { className: 'npc-shop-meta' },
+                  el('b', { textContent: `${def.n} ×${q}` }),
+                  el('small', { textContent: maxTake < 1 ? `Sin peso libre (${itemW} kg/u)` : `Peso: ${itemW} kg/u · Podés llevar: ${maxTake}` }))),
+              createQtyControl({
+                el, key: `bag_${bag.id}_${k}`, verb: 'Recuperar', max: maxTake, disabled: maxTake < 1, compact: true,
+                onSubmit: (qty, opId) => send({ t: 'bagOp', op: 'take', id: bag.id, item: k, qty, opId }),
+              }));
+          }).filter(Boolean))
+          : el('p', { textContent: 'La bolsa está vacía.' }),
+      ];
     },
     horno({ s, smelt }) {
       const fuelPct = Math.min(100, Math.round(((smelt.fuel ?? 0) / SMELT_MAX_FUEL) * 100));
@@ -1584,6 +1622,7 @@ export function createUI(S, send, actions) {
     for (const s of S.structures.values()) if (s.owner === S.id) dot(s.x, s.z, '#ff0', '', 3);
     for (const b of S.boats.values()) dot(b.tx, b.tz, b.npc ? '#f4c' : '#3ff', b.owner === S.id ? 'Barco' : '');
     for (const ct of S.carts.values()) dot(ct.tx, ct.tz, '#fa0', ct.owner === S.id ? 'Carreta' : '');
+    for (const b of S.bags.values()) if (b.isDeathBag && b.owner === S.id) dot(b.tx, b.tz, '#ff9f2e', 'Pertenencias', 5);
     for (const o of S.players.values()) dot(o.tx, o.tz, '#5f5', o.name);
     g.save(); g.translate(X(S.pos.x), Y(S.pos.z)); g.rotate(-S.yaw); g.scale(u * 1.7, u * 1.7);
     g.fillStyle = '#ff3030'; g.strokeStyle = '#fff'; g.lineWidth = 1.5;

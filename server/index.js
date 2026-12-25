@@ -70,7 +70,7 @@ const http = createServer(async (req, res) => {
 const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096, perMessageDeflate: { threshold: 1024 } });
 const attempts = new Map();          // límite de intentos de login por IP
 setInterval(() => attempts.clear(), 60_000).unref();
-const GAME_ACTIONS = new Set(['gather', 'drink', 'use', 'equipOp', 'craft', 'build', 'demolish', 'interact', 'chest', 'plot', 'animal', 'attack', 'loot', 'perm', 'market', 'trade', 'chat', 'boat', 'cart', 'mount', 'fish', 'structOp', 'look', 'fireToggle', 'smeltOp', 'mintOp', 'goldOp', 'theftOp', 'parcelOp', 'npcOp', 'bankOp', 'tutorialOp', 'provenanceOp']);
+const GAME_ACTIONS = new Set(['gather', 'drink', 'use', 'equipOp', 'craft', 'build', 'demolish', 'interact', 'chest', 'plot', 'animal', 'attack', 'loot', 'bagOp', 'perm', 'market', 'trade', 'chat', 'boat', 'cart', 'mount', 'fish', 'structOp', 'look', 'fireToggle', 'smeltOp', 'mintOp', 'goldOp', 'theftOp', 'parcelOp', 'npcOp', 'bankOp', 'tutorialOp', 'provenanceOp']);
 
 wss.on('connection', (ws, req) => {
   // TRUST_PROXY=1 solo detrás de un proxy propio que agregue X-Forwarded-For
