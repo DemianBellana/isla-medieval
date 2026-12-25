@@ -8,6 +8,7 @@ import { buildCityMarket } from './city-market.js';
 import { buildCentralPlaza } from './city-plaza.js';
 import { buildCityRoads } from './city-roads.js';
 import { buildCityProps } from './city-props.js';
+import { mergeStaticMeshes } from './perf-utils.js';
 
 const tiled = (name, color, spread, pattern, rx, ry) => {
   const t = texture(name, color, spread, pattern).clone(); t.repeat.set(rx, ry); t.needsUpdate = true;
@@ -36,13 +37,18 @@ export function buildTown(scene) {
   const warmWindowMat = mat('#2a303c', { emissive: '#ffae48', emissiveIntensity: 0.05, roughness: 0.25, metalness: 0.35 });
   const houseLanternMat = mat('#ffd27d', { emissive: '#ff9628', emissiveIntensity: 0.12, roughness: 0.3 });
 
+  const townRoot = new THREE.Group();
+  townRoot.name = 'townStatic';
+  scene.add(townRoot);
+  const dockLights = [];
+
   TOWN.casas.forEach(([x, z, w, d, h], idx) => {
     const st = HOUSE_STYLES[idx % HOUSE_STYLES.length];
     const wallMat = st.stoneWall ? stone : tiled(`plaster_${idx}`, st.plaster, 20, '', 2, 1);
     const roofMat = tiled(`tiles_${idx}`, st.roof, 30, 'brick', 0.55, 0.55);
     const shutterMat = mat(st.shutter, { roughness: 0.85 });
 
-    const g = new THREE.Group(); g.position.set(x, height(x, z), z); scene.add(g);
+    const g = new THREE.Group(); g.position.set(x, height(x, z), z); townRoot.add(g);
     const wallH = h * 0.64;
     // Cuerpo principal + zócalo de piedra robusto
     mesh(boxG(w, wallH, d), wallMat, 0, wallH / 2, 0, g);
@@ -107,7 +113,7 @@ export function buildTown(scene) {
   const propsCtrl = buildCityProps(scene);
 
   const [cx, cz] = TOWN.carro, cart = new THREE.Group();
-  cart.position.set(cx, height(cx, cz) + .15, cz); scene.add(cart);
+  cart.position.set(cx, height(cx, cz) + .15, cz); townRoot.add(cart);
   mesh(boxG(2, .8, 4), wood, 0, 1.1, 0, cart);
   for (const s of [-1, 1]) for (const wz of [-1.4, 1.4]) { mesh(cylG(.75, .75, .18, 14), wood, s * 1.15, .6, wz, cart).rotation.z = Math.PI / 2; mesh(boxG(.1, 1.8, .1), wood, s * .95, 2.2, wz, cart); }
   const canvasCloth = tiled('canvas', [190, 172, 140], 24, '', 2, 2);
@@ -120,7 +126,7 @@ export function buildTown(scene) {
   const ropeM = mat('#c8a86a');
   const ironM = mat('#3e434a', { roughness: .55, metalness: .6 });
   const dock = new THREE.Group();
-  scene.add(dock);
+  townRoot.add(dock);
   for (const d of DOCKS) {
     const W = d.hx * 2, D = d.hz * 2;
     // Cubierta principal de tablones y vigas laterales
@@ -147,26 +153,33 @@ export function buildTown(scene) {
     mesh(boxG(.9, .12, .12), darkPost, 112.8, 3.85, lz, dock);
     mesh(boxG(.30, .42, .30), ironM, 113.15, 3.55, lz, dock);
     mesh(boxG(.22, .28, .22), mat('#ffcf66', { emissive: '#ff9626' }), 113.15, 3.55, lz, dock);
-    if (HD) { const pl = new THREE.PointLight('#ffbb55', 4.5, 18, 1.6); pl.position.set(113.15, 3.5, lz); dock.add(pl); }
+    if (HD) { const pl = new THREE.PointLight('#ffbb55', 0, 18, 1.6); pl.position.set(113.15, 3.5, lz); pl.visible = false; dock.add(pl); dockLights.push(pl); }
   }
   // Cajas y barriles decorativos en una esquina del muelle (sin estorbar el paso ni el amarre)
   mesh(boxG(.85, .75, .85), wood, 113.0, 1.32, -5.2, dock);
   mesh(boxG(.65, .60, .65), wood, 113.85, 1.25, -5.4, dock);
   mesh(cylG(.36, .38, .85, 10), darkPost, 113.2, 1.37, 5.2, dock);
   mesh(cylG(.34, .36, .80, 10), wood, 113.95, 1.35, 5.5, dock);
+  mergeStaticMeshes(townRoot, { castShadowMinRadius: 0.55 });
+
   return {
     plaza: plazaCtrl,
     church: churchCtrl,
     bank: bankCtrl,
     market: marketCtrl,
     roads: roadsCtrl,
-    update(t, dt, dayMix) {
+    update(t, dt, dayMix, playerPos = null) {
+      const distPlaza = playerPos ? Math.hypot(playerPos.x, playerPos.z) : 0;
       const night = Math.max(0, Math.min(1, 1 - dayMix * 1.35));
       warmWindowMat.emissiveIntensity = 0.04 + night * 1.15;
       houseLanternMat.emissiveIntensity = 0.12 + night * 1.5;
-      plazaCtrl?.update(t, dayMix);
-      marketCtrl?.update(t, dayMix);
-      propsCtrl?.update(t, dt, dayMix);
+      if (dockLights.length) {
+        const nearDock = !playerPos || Math.hypot(playerPos.x - 112, playerPos.z) < 42;
+        for (const pl of dockLights) { pl.visible = nearDock && night > 0.05; pl.intensity = night * 4.5; }
+      }
+      if (distPlaza < 50) plazaCtrl?.update(t, dayMix);
+      if (distPlaza < 65) marketCtrl?.update(t, dayMix);
+      propsCtrl?.update(t, dt, dayMix, distPlaza);
     },
   };
 }

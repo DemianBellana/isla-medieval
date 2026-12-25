@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MARKET_STALLS, height } from '/shared/world.js';
 import { HD, mat, mesh, texture, boxG, cylG } from './models.js';
+import { mergeStaticMeshes } from './perf-utils.js';
 
 const SECTOR_THEMES = {
   1: { name: 'AGRICULTURA',  c1: '#3b6b3a', c2: '#e2d7bc', accent: '#6d9b42', icon: 'wheat' },
@@ -300,6 +301,8 @@ export function buildCityMarket(scene) {
       lanternLights.push(pl);
     }
   }
+
+  mergeStaticMeshes(root, { castShadowMinRadius: 0.45 });
 
   return {
     group: root,

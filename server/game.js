@@ -71,8 +71,22 @@ export class Game {
     return out;
   }
   send(sess, msg) { if (sess.ws.readyState === 1) sess.ws.send(JSON.stringify(msg)); }
-  broadcast(msg) { for (const s of this.online.values()) this.send(s, msg); }
-  near(x, z, msg) { for (const s of this.online.values()) if (Math.abs(sectorOf(s.c.x) - sectorOf(x)) <= VIEW && Math.abs(sectorOf(s.c.z) - sectorOf(z)) <= VIEW) this.send(s, msg); }
+  broadcast(msg) {
+    if (!this.online.size) return;
+    const raw = JSON.stringify(msg);
+    for (const s of this.online.values()) if (s.ws.readyState === 1) s.ws.send(raw);
+  }
+  near(x, z, msg) {
+    if (!this.online.size) return;
+    const sx = sectorOf(x), sz = sectorOf(z);
+    let raw = null;
+    for (const s of this.online.values()) {
+      if (s.ws.readyState === 1 && Math.abs(sectorOf(s.c.x) - sx) <= VIEW && Math.abs(sectorOf(s.c.z) - sz) <= VIEW) {
+        raw ??= JSON.stringify(msg);
+        s.ws.send(raw);
+      }
+    }
+  }
   note(sess, text) { this.send(sess, { t: 'note', text }); }
   ensureFire(s) {
     if (s.type !== 'fogata') return null;
@@ -569,7 +583,7 @@ export class Game {
       };
       this.store.save('bags', deathBag);
       this.provTransfer('player', c.id, 'bag', deathBag.id, dropped, { eventType: 'drop_bag', note: `Caído al morir (${cause})` });
-      c.inv = {}; c.invSlots = {}; c.hotbar = null; c.equip = null; c.armor = null; c.gear = {};
+      c.inv = {}; c.invSlots = {}; c.hotbar = null; c.equip = null; c.armor = null; c.gear = {}; c.dur = {};
     }
     this.invChanged(c);
     this.store.flush();
@@ -641,9 +655,13 @@ export class Game {
     this.snapshot();
   }
   snapshot() {
+    if (!this.online.size) return;
     const R = SECTOR * 1.8;
     const close = (a, b) => Math.abs(a.x - b.x) < R && Math.abs(a.z - b.z) < R;
     const r = v => Math.round(v * 100) / 100;
+    const weather = packWeather(this.weatherState);
+    const npcs = this.packNpcs();
+    const onlineCount = this.online.size;
     for (const me of this.online.values()) {
       const players = [], animals = [], bags = [], boats = [], carts = [];
       for (const o of this.online.values()) if (o !== me && close(o.c, me.c))
@@ -670,20 +688,28 @@ export class Game {
       for (const ct of this.store.carts.values()) if (close(ct, me.c) || ct.owner === me.c.id)
         carts.push([ct.id, ct.owner, ct.ownerName, r(ct.x), r(ct.z), r(ct.yaw), ct.puller ?? null, Math.round(this.weight(ct.inv ?? {}))]);
       this.send(me, {
-        t: 'snap', time: this.time, day: DAY, weather: packWeather(this.weatherState), seq: me.seq,
+        t: 'snap', time: this.time, day: DAY, weather, seq: me.seq,
         you: [me.c.x, me.c.y, me.c.z, me.c.vy, me.c.ground],
         boat: me.boatId ? { id: me.boatId, driving: !!me.driving } : null,
         cart: me.cartId ?? null,
         mount: me.mount ?? null,
-        players, animals, bags, boats, carts, npcs: this.packNpcs(), online: this.online.size,
+        players, animals, bags, boats, carts, npcs, online: onlineCount,
       });
     }
   }
   persist() {
-    const up = this.store.db.prepare("INSERT INTO meta VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v");
-    up.run('time', String(this.time));
-    up.run('lastRealMs', String(Date.now()));
-    up.run('weather', JSON.stringify(this.weatherState));
+    const db = this.store.db;
+    this._metaStmt ??= db.prepare("INSERT INTO meta VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v");
+    db.exec('BEGIN');
+    try {
+      this._metaStmt.run('time', String(this.time));
+      this._metaStmt.run('lastRealMs', String(Date.now()));
+      this._metaStmt.run('weather', JSON.stringify(this.weatherState));
+      db.exec('COMMIT');
+    } catch (err) {
+      try { db.exec('ROLLBACK'); } catch {}
+      throw err;
+    }
     this.store.flush();
   }
 }

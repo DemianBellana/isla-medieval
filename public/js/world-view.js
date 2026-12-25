@@ -84,9 +84,10 @@ export class WorldView {
     patchShader(tuft().mat, 'pasto', addSway);
     this.ground = mat('#ffffff', { vertexColors: true, map: texture('ground', [225, 225, 225], 55) });
     patchShader(this.ground, 'suelo', addGroundGrain);
-    const water = new THREE.PlaneGeometry(420, 420, 70, 70).rotateX(-Math.PI / 2);
+    const water = new THREE.PlaneGeometry(420, 420, 36, 36).rotateX(-Math.PI / 2);
     this.water = new THREE.Mesh(water, HD ? mat('#31555c', { transparent: true, opacity: .86, roughness: .18, metalness: .35 }) : mat('#3a78b8', { transparent: true, opacity: .72, map: texture('water', [200, 210, 225], 70) }));
     this.water.material.map?.repeat.set(70, 70);
+    this._lastWaterT = -1;
     scene.add(this.water);
     this.landmarks();
   }
@@ -99,7 +100,18 @@ export class WorldView {
     this.bank = townParts?.bank ?? null;
     this.market = townParts?.market ?? null;
     const { geo, mat: m } = caveRock();
-    for (const r of CAVE_ROCKS) mesh(geo, m, r.x, height(r.x, r.z) + 1.4, r.z, this.scene);
+    if (CAVE_ROCKS.length) {
+      const caveInst = new THREE.InstancedMesh(geo, m, CAVE_ROCKS.length);
+      const dummy = new THREE.Object3D();
+      CAVE_ROCKS.forEach((r, i) => {
+        dummy.position.set(r.x, height(r.x, r.z) + 1.4, r.z);
+        dummy.updateMatrix();
+        caveInst.setMatrixAt(i, dummy.matrix);
+      });
+      caveInst.computeBoundingSphere();
+      caveInst.castShadow = caveInst.receiveShadow = HD;
+      this.scene.add(caveInst);
+    }
     for (const c of CAVES) {
       const roof = mesh(new THREE.SphereGeometry(16, 10, 4, Math.PI / 2 + .45, Math.PI * 2 - .9, 0, Math.PI / 2.6), mat('#57504a', { side: THREE.DoubleSide }), c.x, height(c.x, c.z) - 5, c.z, this.scene);
       roof.scale.y = .9;
@@ -149,7 +161,8 @@ export class WorldView {
         inst.setColorAt(i, c.setRGB(...BRANCH_TONES[Math.floor(hash(i + shape, Math.floor(n.x), 33) * 4) % 4]));
       });
       inst.computeBoundingSphere();
-      inst.castShadow = inst.receiveShadow = HD;
+      inst.castShadow = false;
+      inst.receiveShadow = HD;
       inst.userData.branches = nodes.map(n => n.id);
       group.add(inst);
     });
@@ -159,8 +172,10 @@ export class WorldView {
     for (const n of sectorNodes(sx, sz)) if (!this.gone.has(n.id) && !this.hidden(n)) (byType[n.type] ??= []).push(n);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
     if (byType.rama_seca) { this.branches(group, byType.rama_seca, res); delete byType.rama_seca; }
+    const NO_SHADOW_RES = new Set(['piedrita', 'hierba', 'rama_seca']);
     for (const [type, list] of Object.entries(byType)) {
-      for (const [geo, material, x, y, z] of nodeParts(type)) {
+      const parts = nodeParts(type);
+      parts.forEach(([geo, material, x, y, z], partIdx) => {
         const inst = new THREE.InstancedMesh(geo, material, list.length);
         list.forEach((n, i) => {
           q.setFromAxisAngle(up, n.x * 7 % 6.28);
@@ -169,9 +184,11 @@ export class WorldView {
           inst.setMatrixAt(i, m.compose(pos, q, sc.setScalar(n.s)));
         });
         inst.computeBoundingSphere();
-        inst.castShadow = inst.receiveShadow = HD;
+        const isSmallBerry = (type === 'arbusto' || type === 'frutal') && partIdx >= 2;
+        inst.castShadow = HD && !NO_SHADOW_RES.has(type) && !isSmallBerry;
+        inst.receiveShadow = HD;
         group.add(inst);
-      }
+      });
     }
     return group;
   }
@@ -293,11 +310,14 @@ export class WorldView {
     this.dirty.clear();
     for (const [key, s] of this.sectors) if (!want.has(key)) { this.disposeSector(s); this.sectors.delete(key); }
     this.water.position.set(Math.round(x / 6) * 6, 0, Math.round(z / 6) * 6);
-    const p = this.water.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      p.setY(i, waveHeight(p.getX(i) + this.water.position.x, p.getZ(i) + this.water.position.z, t));
+    if (t - this._lastWaterT >= 0.05) {
+      this._lastWaterT = t;
+      const p = this.water.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        p.setY(i, waveHeight(p.getX(i) + this.water.position.x, p.getZ(i) + this.water.position.z, t));
+      }
+      p.needsUpdate = true;
     }
-    p.needsUpdate = true;
     this.water.material.map?.offset.set((this.water.position.x / 6 + t * .04) % 1, (-this.water.position.z / 6) % 1);
   }
   setGone(id, gone) {

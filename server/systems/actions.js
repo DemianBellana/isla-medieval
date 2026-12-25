@@ -843,6 +843,7 @@ export const actions = {
       }
       if (b.gold > 0) {
         c.coins += b.gold;
+        this.postGoldEntry({ txType: 'loot_bag', debitAcct: `struct:bag:${b.id}`, creditAcct: `player:${c.id}`, amount: b.gold, category: 'loot_bag', reason: 'Oro recogido de bolsa en suelo' });
         this.recordGold(c, b.gold, 'Botín de bolsa');
         b.gold = 0;
         this.invChanged(c);

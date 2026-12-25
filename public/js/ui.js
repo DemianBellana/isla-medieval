@@ -582,7 +582,6 @@ export function createUI(S, send, actions) {
     if (name === 'close') return close();
     actions.onPanelOpen?.();
     current = { name, data };
-    panel.classList.add('hidden');
     panel.classList.remove('hidden');
     document.exitPointerLock?.();
     render();

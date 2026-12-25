@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { height } from '/shared/world.js';
 import { HD, mat, mesh, texture, boxG, cylG, coneG } from './models.js';
+import { mergeStaticMeshes } from './perf-utils.js';
 
 function makeWaterSurfaceTex() {
   const cv = document.createElement('canvas');
@@ -238,6 +239,9 @@ export function buildCentralPlaza(scene) {
       plazaLights.push(pl);
     }
   }
+
+  const skipDynamic = [waterSurface, dropsInst, ...splashRings.map(sr => sr.mesh)];
+  mergeStaticMeshes(root, { skip: skipDynamic, castShadowMinRadius: 0.5 });
 
   return {
     group: root,

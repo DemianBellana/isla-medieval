@@ -82,6 +82,7 @@ export function initLedgerTables(db) {
       status TEXT NOT NULL DEFAULT 'active'
     );
     CREATE INDEX IF NOT EXISTS idx_bdep_char ON bank_deposits(char_id);
+    CREATE INDEX IF NOT EXISTS idx_bdep_status_mat ON bank_deposits(status, maturity_ms);
 
     CREATE TABLE IF NOT EXISTS bank_loans (
       id TEXT PRIMARY KEY,
@@ -101,6 +102,7 @@ export function initLedgerTables(db) {
       installments_paid INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_bloan_char ON bank_loans(char_id);
+    CREATE INDEX IF NOT EXISTS idx_bloan_status_due ON bank_loans(status, loan_type, due_ms);
 
     CREATE TABLE IF NOT EXISTS bank_starter_loans (
       account_id INTEGER PRIMARY KEY,

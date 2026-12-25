@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { TOWN, CHURCH_BENCHES, height } from '/shared/world.js';
 import { mat, mesh, texture, boxG, cylG, coneG, HD } from './models.js';
+import { mergeStaticMeshes } from './perf-utils.js';
 
 const tiled = (name, color, spread, pattern, rx, ry) => {
   const t = texture(name, color, spread, pattern).clone();
@@ -292,6 +293,8 @@ export function buildChurch(scene) {
   mesh(boxG(0.75, 0.65, 0.55), darkWood, 2.4, 0.45, 5.4, root);
   mesh(boxG(0.78, 0.10, 0.58), iron, 2.4, 0.79, 5.4, root);
 
+  mergeStaticMeshes(root, { skip: [bellPivot, ...flames], castShadowMinRadius: 0.6 });
+
   let bellSwing = 0;
 
   return {
@@ -299,17 +302,23 @@ export function buildChurch(scene) {
     ringBell(intensity = 1) {
       bellSwing = Math.max(bellSwing, Math.min(1.4, intensity));
     },
-    update(t, dt, dayMix = 1) {
+    update(t, dt, dayMix = 1, playerPos = null) {
+      const dist = playerPos ? Math.hypot(playerPos.x - cx, playerPos.z - cz) : 0;
+      const nearLights = dist < 34;
+      // Iluminación especial de noche (luces puntuales solo si el jugador está cerca)
+      const nightBoost = 1 + (1 - Math.max(0, Math.min(1, dayMix))) * 1.35;
+      for (let i = 0; i < warmLights.length; i++) {
+        warmLights[i].visible = nearLights;
+        if (nearLights) {
+          const base = i === 0 ? 4.4 : 3.4;
+          warmLights[i].intensity = base * nightBoost * (0.94 + Math.sin(t * 7 + i * 2.1) * 0.06);
+        }
+      }
+      if (dist > 60 && bellSwing <= 0.005) return;
       // Parpadeo suave de velas y antorchas
       for (let i = 0; i < flames.length; i++) {
         const s = 0.88 + Math.sin(t * 11 + i * 1.9) * 0.16;
         flames[i].scale.set(1, s, 1);
-      }
-      // Iluminación especial de noche (más cálida e intensa al bajar el sol + vitrales resplandecientes)
-      const nightBoost = 1 + (1 - Math.max(0, Math.min(1, dayMix))) * 1.35;
-      for (let i = 0; i < warmLights.length; i++) {
-        const base = i === 0 ? 4.4 : 3.4;
-        warmLights[i].intensity = base * nightBoost * (0.94 + Math.sin(t * 7 + i * 2.1) * 0.06);
       }
       const vitGlow = 0.35 + (1 - Math.max(0, Math.min(1, dayMix))) * 0.85;
       vitralLancet.emissiveIntensity = vitGlow;

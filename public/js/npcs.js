@@ -6,6 +6,7 @@ import { height } from '/shared/world.js';
 import * as M from './models.js';
 import { buildVillageGardenBed } from './crops.js';
 import { createFireRig, updateFireRig } from './fire-fx.js';
+import { mergeStaticMeshes } from './perf-utils.js';
 
 const { mat, mesh, texture, boxG, cylG, coneG, HD } = M;
 
@@ -162,12 +163,19 @@ export function buildCityWorkshops(scene) {
     mesh(cylG(0.35, 0.38, 0.82, 10), darkWood, 2.2, 0.41, 1.8, carp);
   }
 
+  mergeStaticMeshes(g, { castShadowMinRadius: 0.5 });
+
   return {
     group: g,
-    update(t) {
+    update(t, playerPos = null) {
+      const nearForge = !playerPos || Math.hypot(playerPos.x + 29.2, playerPos.z + 7.6) < 42;
       for (const em of emberMeshes) {
-        if (em?.flamesGroup) updateFireRig(em, t, 1.0);
-        else if (em?.material) em.material.emissiveIntensity = 1.15 + Math.sin(t * 7.5) * 0.32;
+        if (em?.flamesGroup) {
+          if (nearForge) updateFireRig(em, t, 1.0);
+          else if (em.light) em.light.visible = false;
+        } else if (em?.material && nearForge) {
+          em.material.emissiveIntensity = 1.15 + Math.sin(t * 7.5) * 0.32;
+        }
       }
     },
   };

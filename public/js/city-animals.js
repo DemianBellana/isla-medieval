@@ -56,7 +56,9 @@ const addPart = (geo, material, x, y, z, parent, sx = 1, sy = 1, sz = 1) => {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
   m.scale.set(sx, sy, sz);
-  m.castShadow = m.receiveShadow = HD;
+  // Solo proyectan sombra las partes principales del cuerpo (evita 200+ micro-sombras de ojos/narices/crestas)
+  m.castShadow = HD && Math.max(sx, sy, sz) >= 0.10;
+  m.receiveShadow = HD;
   parent.add(m);
   return m;
 };
@@ -355,7 +357,9 @@ export function buildCityAnimals(scene) {
   return {
     group: root,
     animals,
-    update(t, dt) {
+    update(t, dt, distPlaza = 0) {
+      root.visible = distPlaza < 85;
+      if (distPlaza >= 55) return;
       const stepDt = Math.min(dt || 0.016, 0.1);
       for (let i = 0; i < animals.length; i++) {
         const a = animals[i];

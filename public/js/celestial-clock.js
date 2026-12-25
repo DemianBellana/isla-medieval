@@ -220,10 +220,12 @@ export function createCelestialClock() {
   const elSunC2 = root.querySelector('#cel-sun-c2');
   const elMoon = root.querySelector('#cel-moon');
 
-  let lastSeasonKey = '', lastWeatherKey = '', lastMinuteKey = '';
+  let lastSeasonKey = '', lastWeatherKey = '', lastMinuteKey = '', lastSvgUpdate = -1;
 
   return {
     update(time, day, cl, realSeconds = 0) {
+      if (realSeconds - lastSvgUpdate < 0.25 && lastSvgUpdate >= 0) return;
+      lastSvgUpdate = realSeconds;
       const d = dayPhaseInfo(time, day);
       const hr = d.hourFloat; // 0..24 (12 = mediodía exacto, 0/24 = medianoche exacta)
       const hh = String(d.hour).padStart(2, '0');

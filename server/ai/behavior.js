@@ -37,18 +37,21 @@ export function stepNpcAiBehavior(game, dt) {
 
   const db = game.store.db;
   const nowMs = Date.now();
+  const selState = db.prepare('SELECT hunger, energy, mood, activity FROM npc_runtime_state WHERE npc_id = ?');
   const updState = db.prepare(`UPDATE npc_runtime_state
     SET hunger = ?, energy = ?, mood = ?, activity = ?, last_thought = ?, updated_ms = ?
     WHERE npc_id = ?`);
 
+  db.exec('BEGIN');
+  try {
   for (const def of CITY_NPCS) {
     const rt = game.npcRuntime.get(def.id);
     const persona = NPC_PERSONAS[def.id];
     if (!rt || !persona) continue;
 
-    const p = perceiveNpcWorld(game, def.id, null);
+    const p = perceiveNpcWorld(game, def.id, null, { lite: true });
     if (!p) continue;
-    const cur = db.prepare('SELECT * FROM npc_runtime_state WHERE npc_id = ?').get(def.id) ?? { hunger: 88, energy: 92, mood: 'sereno', activity: 'trabajando' };
+    const cur = selState.get(def.id) ?? { hunger: 88, energy: 92, mood: 'sereno', activity: 'trabajando' };
 
     // Evolución suave de necesidades (hambre y energía)
     let hunger = cur.hunger;
@@ -107,6 +110,11 @@ export function stepNpcAiBehavior(game, dt) {
     rt.mood = mood;
     rt.activity = activity;
     updState.run(hunger, energy, mood, activity, thought, nowMs, def.id);
+  }
+  db.exec('COMMIT');
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw err;
   }
 
   // Conversaciones breves y periódicas entre NPCs (cada 65s reales, solo si hay jugadores en la plaza)

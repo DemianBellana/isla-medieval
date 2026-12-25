@@ -53,8 +53,17 @@ export const animalsSystem = {
       // LOD de simulación: lejos de los jugadores se actualiza 1 de cada 10 ticks
       const active = players.some(p => Math.abs(p.x - a.x) < 100 && Math.abs(p.z - a.z) < 100);
       if (!active && (i + this.tickN) % 10) continue;
+      const px = a.x, pz = a.z, php = a.hp, pow = a.owner, ptgt = a.targetId;
       this.think(a, active ? dt : dt * 10, players);
-      if (this.store.animals.has(a.id)) this.store.save('animals', a);
+      if (this.store.animals.has(a.id)) {
+        const moved = Math.abs(a.x - px) + Math.abs(a.z - pz) >= 0.45;
+        const changed = a.hp !== php || a.owner !== pow || a.targetId !== ptgt;
+        const due = this.time - (a._savedAt ?? -99) >= 15;
+        if (moved || changed || due) {
+          a._savedAt = this.time;
+          this.store.save('animals', a);
+        }
+      }
     }
     if (this.aiAcc >= 30) { this.aiAcc = 0; this.ecosystem(); }
   },

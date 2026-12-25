@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { TOWN, height } from '/shared/world.js';
 import { mat, mesh, texture, boxG, cylG, coneG, HD } from './models.js';
+import { mergeStaticMeshes } from './perf-utils.js';
 
 const tiled = (name, color, spread, pattern, rx, ry) => {
   const t = texture(name, color, spread, pattern).clone();
@@ -167,15 +168,21 @@ export function buildBankBuilding(scene) {
     warmLights.push(lMain, lVault);
   }
 
+  mergeStaticMeshes(root, { skip: [...flames], castShadowMinRadius: 0.6 });
+
   return {
     root,
-    update(t, dayMix = 1) {
-      for (let i = 0; i < flames.length; i++) {
-        flames[i].scale.set(1, 0.88 + Math.sin(t * 10 + i * 1.7) * 0.15, 1);
-      }
+    update(t, dayMix = 1, playerPos = null) {
+      const dist = playerPos ? Math.hypot(playerPos.x - cx, playerPos.z - cz) : 0;
+      const nearLights = dist < 28;
       const boost = 1 + (1 - Math.max(0, Math.min(1, dayMix))) * 1.2;
       for (let i = 0; i < warmLights.length; i++) {
-        warmLights[i].intensity = (i === 0 ? 4.0 : 2.6) * boost * (0.95 + Math.sin(t * 6.5 + i) * 0.05);
+        warmLights[i].visible = nearLights;
+        if (nearLights) warmLights[i].intensity = (i === 0 ? 4.0 : 2.6) * boost * (0.95 + Math.sin(t * 6.5 + i) * 0.05);
+      }
+      if (dist > 45) return;
+      for (let i = 0; i < flames.length; i++) {
+        flames[i].scale.set(1, 0.88 + Math.sin(t * 10 + i * 1.7) * 0.15, 1);
       }
     },
   };

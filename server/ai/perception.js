@@ -4,7 +4,7 @@ import { CITY_NPC_BY_ID, PRIEST_TASKS } from '../../shared/npcs.js';
 import { ITEMS, levelOf, playerLevelInfo } from '../../shared/data.js';
 import { climate, dayPhaseInfo } from '../../shared/season.js';
 
-export function perceiveNpcWorld(game, npcId, playerChar = null) {
+export function perceiveNpcWorld(game, npcId, playerChar = null, { lite = false } = {}) {
   const def = CITY_NPC_BY_ID[npcId];
   const rt = game.npcRuntime?.get(npcId);
   const saved = game.store.npcs.get(npcId);
@@ -59,7 +59,7 @@ export function perceiveNpcWorld(game, npcId, playerChar = null) {
   const shortages = (game.getNpcShortages?.(npcId) ?? []).slice(0, 4);
   const buyOffers = (game.getNpcBuyOffers?.(npcId) ?? []).filter(b => b.roomLeft > 0).slice(0, 6);
   const provenanceHighlights = [];
-  if (game.provInspectItem && stock.length) {
+  if (!lite && game.provInspectItem && stock.length) {
     for (const entry of stock) {
       if (provenanceHighlights.length >= 3) break;
       if (entry.available <= 0) continue;
@@ -98,7 +98,7 @@ export function perceiveNpcWorld(game, npcId, playerChar = null) {
   }
 
   let bankInfo = null;
-  if (def.isBanker) {
+  if (!lite && def.isBanker) {
     const m = game.bankMetrics?.();
     if (m) {
       let playerBank = null;

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { height } from '/shared/world.js';
 import { HD, mat, mesh, texture, boxG, cylG, coneG } from './models.js';
 import { buildCityAnimals } from './city-animals.js';
+import { mergeStaticMeshes } from './perf-utils.js';
 
 export function buildCityProps(scene) {
   const root = new THREE.Group();
@@ -132,15 +133,18 @@ export function buildCityProps(scene) {
     }
   }
 
+  mergeStaticMeshes(root, { castShadowMinRadius: 0.55 });
+
   // ---- 6. ANIMALES DOMÉSTICOS ORGÁNICOS (módulo dedicado con anatomía real y estados) ----
   const animalsCtrl = buildCityAnimals(scene);
 
   return {
     group: root,
-    update(t, dt, dayMix) {
+    animals: animalsCtrl,
+    update(t, dt, dayMix, distPlaza = 0) {
       const night = Math.max(0, Math.min(1, 1 - dayMix * 1.35));
       lampGlow.emissiveIntensity = 0.14 + night * 1.55;
-      animalsCtrl?.update(t, dt);
+      animalsCtrl?.update(t, dt, distPlaza);
     },
   };
 }

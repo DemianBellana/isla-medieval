@@ -185,10 +185,14 @@ const ui = createUI(S, send, {
   isHD: M.HD,
   place(type) {
     if (ghost) scene.remove(ghost);
+    if (ghostMat) { ghostMat.dispose(); ghostMat = null; }
     S.placing = type;
     ghost = M.structure(type);
     ghostMat = new THREE.MeshBasicMaterial({ color: '#44ff66', transparent: true, opacity: .62, depthWrite: false });
-    ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.renderOrder = 5; } });
+    ghost.traverse(o => {
+      if (o.isMesh) { o.material = ghostMat; o.renderOrder = 5; o.castShadow = false; }
+      else if (o.isLight) { o.visible = false; o.intensity = 0; }
+    });
     scene.add(ghost);
     ui.note(`${PIECES[type].n} — Verde=válido / Rojo=inválido · R rota · Clic coloca · Esc cancela`);
   },
@@ -249,7 +253,7 @@ function connect(url, first) {
   serverUrl = url;
   ws = new WebSocket(url.replace(/^http/, 'ws') + '/ws');
   ws.onopen = () => { retry = 0; first ? send(first) : token && send({ t: 'resume', token }); };
-  ws.onmessage = e => { const m = JSON.parse(e.data); handlers[m.t]?.(m); audio.onMessage(m.t, m); };
+  ws.onmessage = e => { try { const m = JSON.parse(e.data); handlers[m.t]?.(m); audio.onMessage(m.t, m); } catch {} };
   ws.onclose = e => {
     if (e.code === 4001) { leaveGame(false); showOnly('auth'); return; }
     if (S.playing) { // reconexión automática
@@ -1039,7 +1043,7 @@ renderer.setAnimationLoop(now => {
         b.mesh.rotation.y = t;
       }
     }
-    const cartStructs = [...S.structures.values()];
+    const cartStructs = S.carts.size ? [...S.structures.values()] : null;
     for (const ct of S.carts.values()) {
       const u = ct.mesh.userData;
       // Determinar el personaje que tira de la carreta (local o remoto) para acoplar las manijas sin desfase
@@ -1126,8 +1130,8 @@ renderer.setAnimationLoop(now => {
     }
     for (const s of S.structures.values()) {
       s.mesh.visible = Math.hypot(s.x - p.x, s.z - p.z) < 40 * S.cfg.view;
-      const fireObj = s.mesh.getObjectByName('fireRig');
-      const rig = fireObj?.userData?.fireRig;
+      if (s._fireRig === undefined) s._fireRig = s.mesh.getObjectByName('fireRig')?.userData?.fireRig ?? null;
+      const rig = s._fireRig;
       if (rig && s.mesh.visible) {
         if (s.fire) {
           const left = fireLeft(s), lit = s.fire.lit && left > 0;
@@ -1145,10 +1149,10 @@ renderer.setAnimationLoop(now => {
     netView.update(S.boats, t, dt, camera);
     combatFx.update(dt, S.animals);
     animalBars.update(S.animals, camera, S.id);
-    workshops.update(t);
-    world.church?.update(t, dt, dayMix);
-    world.bank?.update(t, dayMix);
-    world.town?.update(t, dt, dayMix);
+    workshops.update(t, S.pos);
+    world.church?.update(t, dt, dayMix, S.pos);
+    world.bank?.update(t, dayMix, S.pos);
+    world.town?.update(t, dt, dayMix, S.pos);
     npcView.update(t, dt, camera, S.pos);
     parcelHighlight.update(t, dt, S.pos, S.parcels, S.id, S.playing && !S.dead);
     audio.update(dt, camera, dayInfo);
