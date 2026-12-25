@@ -44,11 +44,12 @@ export function createNpcChatSection({ npc, ai, el, btn, send, onAction }) {
     },
   });
 
+  inp.dataset.npc = npc.id;
+
   const submitMsg = text => {
     const clean = String(text ?? inp.value ?? '').trim();
     if (!clean) return;
-    inp.value = '';
-    send({ t: 'npcChat', id: npc.id, text: clean });
+    if (send({ t: 'npcChat', id: npc.id, text: clean }) !== false) inp.value = '';
   };
 
   const form = el('form', {

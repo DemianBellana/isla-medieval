@@ -319,7 +319,7 @@ export const actions = {
     if (r.station && !this.structuresNear(c.x, c.z).some(s => s.type === r.station && (s.type !== 'fogata' || this.isLit(s)) && d2(s, c) < 4)) fail(r.station === 'fogata' ? 'Necesitás estar junto a una fogata encendida' : `Necesitás estar junto a: ${PIECES[r.station].n}`);
     const out = { [recipe]: r.out ?? 1, ...r.also };
     if (!this.cooldown(sess, 'craft', 0.5)) return;
-    this.room(c, out);
+    this.room(c, out, r.in);
     const consumedCraft = this.take(c, r.in, { note: `Usado para fabricar ${ITEMS[recipe].n}` });
     for (const k of Object.keys(r.in)) if (!c.inv[k] && c.dur) delete c.dur[k];
     this.addXp(c, r.prof ?? r.xp ?? 'carpinteria', 3);
@@ -391,9 +391,18 @@ export const actions = {
     for (const [k, q] of Object.entries(s.inv ?? {})) back[k] = (back[k] ?? 0) + q;
     const stock = [...this.store.listings.values()].filter(l => l.stall === s.id); // la mercadería vuelve al dueño
     for (const l of stock) back[l.item] = (back[l.item] ?? 0) + l.qty;
+    if (s.smelt?.job || s.mint?.job) fail('Esperá a que termine el trabajo en curso antes de demoler');
+    const smelted = s.smelt?.out ?? {};
+    for (const [k, q] of Object.entries(smelted)) back[k] = (back[k] ?? 0) + q;
     this.room(c, back);
+    if (Object.keys(smelted).length) this.provTransfer('furnace', s.id, 'player', c.id, smelted, { eventType: 'demolish_recover', note: 'Retirado al demoler el horno' });
+    const gold = (s.gold ?? 0) + (s.mint?.coins ?? 0); // el oro guardado vuelve al dueño
+    if (gold > 0) {
+      c.coins += gold;
+      this.postGoldEntry({ txType: 'demolish_recover', debitAcct: `struct:${s.id}`, creditAcct: `player:${c.id}`, amount: gold, category: 'demolish_recover', reason: `Oro recuperado al demoler ${PIECES[s.type].n}` });
+      this.recordGold(c, gold, `Oro recuperado al demoler ${PIECES[s.type].n}`);
+    }
     if (s.inv && Object.keys(s.inv).length) this.provTransfer('chest', s.id, 'player', c.id, s.inv, { eventType: 'demolish_recover', note: 'Recuperado al demoler estructura' });
-    if (s.smelt?.out && Object.keys(s.smelt.out).length) this.provConsume('furnace', s.id, s.smelt.out, { finalStatus: 'destroyed', eventType: 'destroyed', note: 'Horno demolido' });
     for (const l of stock) {
       this.provTransfer('market', l.id, 'player', c.id, { [l.item]: l.qty }, { eventType: 'market_cancel', note: 'Puesto demolido' });
       this.store.remove('listings', l.id);
@@ -669,7 +678,16 @@ export const actions = {
         this.store.remove('animals', t.id);
         this.addXp(c, 'caza', 5);
         this.grantXp(c, Math.round(18 + (def.hp || 40) * 0.25), `caza (${def.n})`, 'hunt');
-        this.give(c, got, { originKind: 'hunt', actorKind: 'player', actorId: c.id, actorName: c.name, biome: biome(t.x, t.z), note: `Caza de ${def.n}` });
+        // Lo que no entra en la mochila queda en una bolsa junto a la presa (antes se cargaba sin límite de peso)
+        const hunt = { originKind: 'hunt', actorKind: 'player', actorId: c.id, actorName: c.name, biome: biome(t.x, t.z), note: `Caza de ${def.n}` };
+        const { fits, rest } = this.splitByCapacity(c, got);
+        this.give(c, fits, hunt);
+        if (Object.keys(rest).length) {
+          const bag = { id: randomUUID(), x: t.x, y: height(t.x, t.z), z: t.z, inv: rest, born: this.time };
+          this.store.save('bags', bag);
+          this.provMintBatch('bag', bag.id, rest, hunt);
+          this.note(sess, 'Mochila llena: parte del botín quedó en una bolsa en el suelo');
+        }
         this.onTutorialHuntWild?.(c, t, got);
         this.note(sess, `Cazaste ${def.n}: ` + Object.entries(got).map(([k, q]) => `${q} ${ITEMS[k].n}`).join(', '));
       } else this.store.save('animals', t);
@@ -679,17 +697,24 @@ export const actions = {
   loot(sess, { id }) {
     const c = sess.c, b = this.store.bags.get(String(id));
     if (!b || d2(b, c) > 3) fail('La bolsa está lejos');
-    if (Object.keys(b.inv ?? {}).length) {
-      this.room(c, b.inv);
-      this.provTransfer('bag', b.id, 'player', c.id, b.inv, { eventType: 'loot_bag', note: 'Recogido de bolsa en suelo' });
-      this.give(c, b.inv, false);
+    const inv = b.inv ?? {};
+    const { fits, rest } = this.splitByCapacity(c, inv);
+    if (Object.keys(inv).length && !Object.keys(fits).length && !(b.gold > 0)) this.room(c, inv);
+    if (Object.keys(fits).length) {
+      this.provTransfer('bag', b.id, 'player', c.id, fits, { eventType: 'loot_bag', note: 'Recogido de bolsa en suelo' });
+      this.give(c, fits, false);
     }
     if (b.gold > 0) {
       c.coins += b.gold;
       this.recordGold(c, b.gold, 'Botín de bolsa');
+      b.gold = 0;
       this.invChanged(c);
     }
-    this.store.remove('bags', b.id);
+    if (Object.keys(rest).length) {
+      b.inv = rest;
+      this.store.save('bags', b);
+      this.note(sess, 'Recogiste lo que podías cargar; el resto sigue en la bolsa');
+    } else this.store.remove('bags', b.id);
     this.near(c.x, c.z, { t: 'swing', id: c.id, kind: 'gather_ground' });
     this.store.flush();
   },

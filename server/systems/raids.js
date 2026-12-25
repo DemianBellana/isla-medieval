@@ -71,11 +71,12 @@ export const raidsSystem = {
     this.ensureStructHp(s);
 
     // Material resistance multipliers (hammers excel at raiding; stone & iron resist light tools)
-    const isHammer = toolKey === 'martillo' || toolKey === 'martillo_hierro';
-    const isPick = toolKey === 'pico' || toolKey === 'pico_hierro';
+    const tool = ITEMS[toolKey];
+    const isHammer = tool?.tool === 'demoler'; // incluye los 5 niveles
+    const isPick = tool?.tool === 'roca';
     let mult = 1;
     if (p.mat === 'piedra') mult = (isHammer || isPick) ? 1.0 : 0.5;
-    else if (p.mat === 'hierro') mult = isHammer ? 1.0 : toolKey === 'pico_hierro' ? 0.72 : 0.35;
+    else if (p.mat === 'hierro') mult = isHammer ? 1.0 : isPick && tool.tier >= 3 ? 0.72 : 0.35;
     mult *= this.offlineRaidMult(s.owner);
 
     let dmg = Math.max(1, Math.round(baseDmg * mult));
@@ -125,8 +126,9 @@ export const raidsSystem = {
       loot[l.item] = (loot[l.item] ?? 0) + l.qty;
       this.store.remove('listings', l.id);
     }
-    if (Object.keys(loot).length || s.gold > 0) {
-      const bag = { id: randomUUID(), x: s.x, y: s.y, z: s.z, inv: loot, gold: s.gold ?? 0, born: this.time };
+    const gold = (s.gold ?? 0) + (s.mint?.coins ?? 0); // incluye monedas sin retirar de la prensa
+    if (Object.keys(loot).length || gold > 0) {
+      const bag = { id: randomUUID(), x: s.x, y: s.y, z: s.z, inv: loot, gold, born: this.time };
       this.store.save('bags', bag);
       if (s.inv && Object.keys(s.inv).length) this.provTransfer?.('chest', s.id, 'bag', bag.id, s.inv, { eventType: 'drop_bag', note: `Estructura destruida por ${destroyerName || 'ataque'}` });
       for (const l of stock) this.provTransfer?.('market', l.id, 'bag', bag.id, { [l.item]: l.qty }, { eventType: 'drop_bag', note: 'Puesto destruido' });

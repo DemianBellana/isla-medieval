@@ -1,0 +1,19 @@
+/* Correcciones de visibilidad de paneles y chat. Se carga al final. */
+
+/* #panel es una columna flex: sin esto, las listas con scroll propio se comprimían a ~0 px
+   y los productos de los comerciantes no se veían. Ahora scrollea el panel entero. */
+#panel:not(.craft-mode):not(.reino) > * { flex-shrink: 0; }
+#panel .npc-shop-list { max-height: none; overflow: visible; }
+.npc-shop-row { flex-wrap: wrap; }
+
+/* Los paneles quedan por encima del HUD (barra rápida, retrato); los avisos, por encima de los paneles. */
+#panel { z-index: 35; }
+#notes, #goldtoast { z-index: 45; }
+
+/* Chat de escritorio: al escribir (Enter) se abre el historial completo y aparece "Enviar". */
+html:not(.touch) #chatform { display: flex; gap: 4px; }
+html:not(.touch) #chatin { flex: 1; min-width: 0; }
+html:not(.touch) #chatbox:focus-within { z-index: 37; width: 380px; max-width: 46vw; }
+html:not(.touch) #chatbox:focus-within #log { max-height: min(240px, 34vh); overflow-y: auto; justify-content: flex-start; pointer-events: auto; }
+html:not(.touch) #chatbox:focus-within #chatsend { display: block; }
+#log > div { flex-shrink: 0; }

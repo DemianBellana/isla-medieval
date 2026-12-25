@@ -764,7 +764,10 @@ addEventListener('mousemove', e => {
   S.yaw -= e.movementX * S.cfg.sens * .001;
   S.pitch = Math.max(-1.3, Math.min(1.2, S.pitch - e.movementY * S.cfg.sens * .001));
 });
-$('#chatform').onsubmit = e => { e.preventDefault(); const i = $('#chatin'); if (i.value.trim()) send({ t: 'chat', text: i.value }); i.value = ''; if (!TOUCH) i.blur(); };
+// al abrir el chat se muestra siempre lo último; el botón no debe quitar el foco antes de enviar
+$('#chatin').addEventListener('focus', () => requestAnimationFrame(() => { const l = $('#log'); l.scrollTop = l.scrollHeight; }));
+$('#chatsend').addEventListener('mousedown', e => e.preventDefault());
+$('#chatform').onsubmit = e => { e.preventDefault(); const i = $('#chatin'); if (i.value.trim() && !send({ t: 'chat', text: i.value })) return ui.note('Sin conexión: el mensaje no se envió'); i.value = ''; if (!TOUCH) i.blur(); };
 
 // Entradas a 30 Hz con predicción local
 setInterval(() => {

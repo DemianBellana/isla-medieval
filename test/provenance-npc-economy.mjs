@@ -480,6 +480,8 @@ try {
   for (const ck of ['zanahoria', 'trigo', 'fruta', 'baya']) {
     if (claraSt3.stock[ck]) { g3.provConsume('npc', 'npc_agricultor', { [ck]: claraSt3.stock[ck] }, { note: 'Espacio prueba P3' }); delete claraSt3.stock[ck]; }
   }
+  // Dejar la caja de Clara casi vacía (asiento real al sumidero) para forzar el rechazo sin depender de los precios
+  g3.postGoldEntry({ txType: 'destroy', debitAcct: 'npc:npc_agricultor', creditAcct: 'sink:destroyed', amount: g3.getNpcGold('npc_agricultor') - 20, category: 'test', reason: 'Preparación de prueba P3' });
   g3.give(v2, { zanahoria: 16, trigo: 20, fruta: 14, baya: 12 }, { originKind: 'harvest', actorKind: 'player', actorId: v2.id, actorName: v2.name, biome: 'pradera' });
   let claraNoFunds = false;
   for (const [k, q] of [['zanahoria', 16], ['trigo', 20], ['fruta', 14], ['baya', 12]]) {

@@ -324,7 +324,7 @@ export function createUI(S, send, actions) {
   function chat(m) {
     const line = el('div', { className: m.to ? 'pm' : m.from ? '' : 'sys', textContent: m.to ? `[privado] ${m.from} → ${m.to}: ${m.text}` : m.from ? `${m.from}: ${m.text}` : m.text });
     const log = $('#log');
-    const followLatest = actions.isMobile && log.scrollHeight - log.clientHeight - log.scrollTop < 24;
+    const followLatest = log.scrollHeight - log.clientHeight - log.scrollTop < 24;
     log.append(line);
     while (log.children.length > 40) log.firstChild.remove();
     if (followLatest) log.scrollTop = log.scrollHeight;
@@ -1131,12 +1131,12 @@ export function createUI(S, send, actions) {
           el('div', { className: 'npc-shop-meta-bar' },
             el('div', { className: 'npc-shop-treasury', textContent: `Caja taller: ${npcGold} oro` }),
             el('div', { className: 'npc-shop-gold', textContent: `Tu oro: ${myCoins} monedas` }))),
-        chatBox,
         aidBanner,
-        contractCard,
-        ...contractHistory,
         tabBar,
         ...tabBody,
+        contractCard,
+        ...contractHistory,
+        chatBox,
       ];
     },
     priest({ npc, ai, rep, rank, tasks }) {
@@ -1596,6 +1596,9 @@ export function createUI(S, send, actions) {
     const activeId = (document.activeElement?.classList?.contains('panel-search-in')) ? document.activeElement.id : null;
     const selPos = activeId ? document.activeElement.selectionStart : null;
     const scroll = panel.scrollTop;
+    // conservar lo que se está escribiendo a un NPC cuando el panel se redibuja
+    const talk = panel.querySelector('.npc-ai-form input');
+    const draft = talk && { npc: talk.dataset.npc, value: talk.value, focus: document.activeElement === talk };
     panel.replaceChildren(btn('Cerrar', close), ...views[current.name](current.data).filter(Boolean));
     if (panel.classList.contains('reino')) { // columnas tipo Fabricación: resumen a la izquierda, el resto a la derecha
       const box = () => el('div', { className: 'r-box' }), [, , ...rest] = panel.children, left = box(), right = box();
@@ -1604,6 +1607,11 @@ export function createUI(S, send, actions) {
       panel.append(el('div', { className: 'r-cols' }, left, right));
     }
     panel.scrollTop = scroll;
+    const next = panel.querySelector('.npc-ai-form input');
+    if (draft && next && next.dataset.npc === draft.npc) {
+      next.value = draft.value;
+      if (draft.focus) next.focus({ preventScroll: true });
+    }
     if (activeId) {
       const inp = panel.querySelector(`#${activeId}`);
       if (inp) { inp.focus(); if (selPos != null) inp.setSelectionRange(selPos, selPos); }

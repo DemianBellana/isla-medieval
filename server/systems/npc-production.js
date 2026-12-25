@@ -116,7 +116,7 @@ export const npcProductionSystem = {
 
     const execute = opId => withResourceLock(`npc:${npcId}`, () => {
       const c = sess.c;
-      if (Math.hypot(c.x - rt.x, c.z - rt.z) > 6.0) fail('Estás demasiado lejos del comerciante');
+      if (Math.hypot(c.x - rt.x, c.z - rt.z) > 6.5) fail('Estás demasiado lejos del comerciante');
       if ((c.inv[item] ?? 0) < qty) fail(`No tenés ${qty}× ${ITEMS[item].n}`);
       this.assertNotWorn(c, { [item]: qty });
 

@@ -145,7 +145,7 @@ export const economy = {
     const [oa, ob] = t.offer;
     try {                                                    // se valida TODO antes de mover nada
       if (!this.has(a, oa.items) || !this.has(b, ob.items) || a.coins < oa.coins || b.coins < ob.coins) fail('Alguien ya no tiene lo ofrecido');
-      this.room(a, ob.items); this.room(b, oa.items);
+      this.room(a, ob.items, oa.items); this.room(b, oa.items, ob.items);
       this.assertNotWorn(a, oa.items); this.assertNotWorn(b, ob.items);
     } catch (e) { return this.cancelTrade(a.id, e.message); }
     this.take(a, oa.items, false); this.take(b, ob.items, false);

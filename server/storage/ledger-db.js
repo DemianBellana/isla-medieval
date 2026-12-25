@@ -326,6 +326,9 @@ export function auditGoldInvariant(db, store) {
     mintWaitingGold += Math.max(0, Math.floor(s.mint?.coins ?? 0));
   }
 
+  let bagsGold = 0;
+  for (const b of store.bags.values()) bagsGold += Math.max(0, Math.floor(b.gold ?? 0));
+
   const acct = k => getEconomyAccount(db, k).balance;
   const bankPool = acct('bank:pool');
   const bankRevenue = acct('bank:revenue');
@@ -342,7 +345,7 @@ export function auditGoldInvariant(db, store) {
   const totalDestroyed = acct('sink:destroyed');
 
   const expectedTotal = totalGenesis + totalMinted - totalDestroyed;
-  const actualTotal = playersGold + chestsGold + mintWaitingGold + bankPool + bankRevenue + bankReserve + fundParish + fundNpc + npcGoldTotal + fundCity;
+  const actualTotal = playersGold + chestsGold + mintWaitingGold + bankPool + bankRevenue + bankReserve + fundParish + fundNpc + npcGoldTotal + fundCity + bagsGold;
   const diff = actualTotal - expectedTotal;
 
   const demandRow = db.prepare('SELECT COALESCE(SUM(demand_bal), 0) AS s, COALESCE(SUM(pending_interest), 0) AS pi FROM bank_accounts').get();
@@ -369,6 +372,7 @@ export function auditGoldInvariant(db, store) {
       playersGold,
       chestsGold,
       mintWaitingGold,
+      bagsGold,
       bankPool,
       bankRevenue,
       bankReserve,

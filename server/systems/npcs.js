@@ -351,6 +351,8 @@ export const npcsSystem = {
       if (!task) fail('Encargo inválido');
       const stateMap = this.ensureChurchState(c);
       const cur = stateMap[task.id];
+      // Verificar el peso ANTES de consumir materiales: si no entra la recompensa no se pierde nada
+      if (task.reward.items) this.room(c, task.reward.items, task.deliverTo ? {} : task.need);
       if (task.deliverTo) {
         if (cur?.status !== 'delivered') fail(`Primero entregá las provisiones a ${CITY_NPC_BY_ID[task.deliverTo]?.name}`);
       } else {
@@ -359,7 +361,6 @@ export const npcsSystem = {
       }
       const rw = task.reward;
       if (rw.items) {
-        this.room(c, rw.items);
         this.give(c, rw.items, {
           originKind: 'parish_reward',
           actorKind: 'npc',
@@ -406,7 +407,7 @@ export const npcsSystem = {
 
       const runBuy = opId => withResourceLock(`npc:${npcId}`, () => {
         const c = sess.c;
-        if (Math.hypot(c.x - rt.x, c.z - rt.z) > 6.0) fail('Estás demasiado lejos del comerciante');
+        if (Math.hypot(c.x - rt.x, c.z - rt.z) > 6.5) fail('Estás demasiado lejos del comerciante');
         const saved = this.store.npcs.get(npcId);
         const stockQty = saved?.stock?.[item] ?? 0;
         const avail = Math.max(0, stockQty - (this.getNpcReservedContractStock?.(npcId, item) ?? 0));

@@ -245,9 +245,26 @@ export class Game {
     if (prov !== false) this.provMintBatch('player', c.id, items, { holderName: c.name, ...prov });
     this.invChanged(c);
   }
-  room(c, items) {
-    const cap = this.maxVitals(c).maxWeight;
-    if (this.weight(c.inv) + this.weight(items) > cap) fail('No podés cargar tanto peso');
+  // `out`: lo que sale del inventario en la misma operación (insumos, objetos entregados).
+  room(c, items, out = {}) {
+    const added = this.weight(items) - this.weight(out);
+    if (added <= 0) return; // no suma carga: se permite aunque ya esté excedido
+    const cap = this.maxVitals(c).maxWeight, cur = this.weight(c.inv);
+    const kg = v => (Math.round(v * 10) / 10).toLocaleString('es-AR');
+    if (cur + added > cap + 1e-9) fail(`Mochila llena por peso: llevás ${kg(cur)} de ${cap} kg y esto suma ${kg(added)} kg`);
+  }
+  // Reparte una entrega entre lo que entra en la mochila y lo que sobra (para dejarlo en el suelo).
+  splitByCapacity(c, items) {
+    let free = this.maxVitals(c).maxWeight - this.weight(c.inv);
+    const fits = {}, rest = {};
+    for (const [k, q] of Object.entries(items)) {
+      const w = ITEMS[k]?.w ?? 0;
+      const n = w > 0 ? Math.max(0, Math.min(q, Math.floor((free + 1e-9) / w))) : q;
+      if (n) fits[k] = n;
+      if (q > n) rest[k] = q - n;
+      free -= n * w;
+    }
+    return { fits, rest };
   }
   checkEquip(c, item) {
     const d = ITEMS[item], g = this.ensureGear(c);
@@ -269,7 +286,7 @@ export class Game {
       bounty: c.bounty ?? 0, deeds: c.deeds ?? 0, hasPatent: !!c.hasPatent,
       equip: c.equip, armor: c.armor, gear: { ...gear }, gearStats: v.gs,
       dur: c.dur ?? {}, keys: c.keys ?? [], xp: c.xp, profession: c.profession, allowed: c.allowed,
-      weight: Math.round(this.weight(c.inv)), maxWeight: v.maxWeight,
+      weight: Math.round(this.weight(c.inv) * 10) / 10, maxWeight: v.maxWeight,
       level: v.lvl.level, curXp: v.lvl.curXp, nextXp: v.lvl.nextXp, totalXp: v.lvl.totalXp,
       tutorial: this.tutorialSummary ? this.tutorialSummary(c) : null,
     };
@@ -588,6 +605,7 @@ export class Game {
       }
       for (const b of this.store.bags.values()) if (this.time - b.born > 1800) {
         if (b.inv) this.provConsume('bag', b.id, b.inv, { finalStatus: 'destroyed', eventType: 'destroyed', note: 'Bolsa expirada en el suelo' });
+        if (b.gold > 0) this.postGoldEntry({ txType: 'destroy', debitAcct: `struct:bag:${b.id}`, creditAcct: 'sink:destroyed', amount: b.gold, category: 'bag_expired', reason: 'Oro perdido en una bolsa que expiró' });
         this.store.remove('bags', b.id);
       }
     }
