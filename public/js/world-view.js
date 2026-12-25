@@ -79,7 +79,7 @@ export class WorldView {
     this.mobileVegetationScale = null;
     this.obstacles = new Map();
     this.dirty = new Set();
-    this.pendingGrass = new Set();
+    this.grassJobs = new Map();
     this.flowerMat = mat('#ffffff', { vertexColors: true, name: 'flor' });
     patchShader(this.flowerMat, 'flor', addSway);
     patchShader(tuft().mat, 'pasto', addSway);
@@ -194,13 +194,16 @@ export class WorldView {
     }
     return group;
   }
-  // Mismo pasto instanciado, con manchas irregulares, variaciÃ³n de color, flores y claros junto a construcciones
-  grass(sx, sz) {
-    const spots = [], flowers = [], x0 = sx * SECTOR, z0 = sz * SECTOR;
+  // Generador incremental de pasto y flores con presupuesto de tiempo por frame (evita picos de frametime)
+  createGrassJob(key, s) {
+    const { sx, sz } = s, x0 = sx * SECTOR, z0 = sz * SECTOR;
     const blocked = [...this.obstacles.values()].filter(([x, z]) => x > x0 - 4 && x < x0 + SECTOR + 4 && z > z0 - 4 && z < z0 + SECTOR + 4);
-    const branches = sectorNodes(sx, sz).filter(n => n.type === 'rama_seca' && !this.gone.has(n.id));
+    const nodes = sectorNodes(sx, sz);
+    const branches = nodes.filter(n => n.type === 'rama_seca' && !this.gone.has(n.id));
+    const trees = nodes.filter(n => (n.type === 'arbol' || n.type === 'frutal') && !this.gone.has(n.id));
     const free = (x, z) => !branches.some(n => (x - n.x) ** 2 + (z - n.z) ** 2 < .8) && !inCityRoadOrPlaza(x, z) && !inChurch(x, z, 1.1) && !inBank(x, z, 1.1) && height(x, z) > WATER + .15
       && GREEN.includes(biome(x, z)) && !blocked.some(([ox, oz]) => (x - ox) ** 2 + (z - oz) ** 2 < 9);
+    const spots = [], flowers = [];
     const add = (x, z, i, boost = 1) => {
       if (!free(x, z)) return;
       const b = biome(x, z), wet = b === 'pantano' || height(x, z) < WATER + 1.2;
@@ -209,22 +212,57 @@ export class WorldView {
       spots.push([x, z, sc, tall ? sc * 1.5 : sc * (.8 + hash(i, sz, 75) * .4), .8 + noise(x / 4, z / 4) * .35, hash(i, sz, 76)]);
     };
     const grassCount = HD ? 2400 : 760;
-    for (let i = 0; i < (this.mobileVegetationScale === null ? grassCount : Math.round(grassCount * this.mobileVegetationScale)); i++) {
-      const x = (sx + hash(i, sz * 31 + sx, 71)) * SECTOR, z = (sz + hash(sx * 17 + i, sz, 72)) * SECTOR;
-      if (noise(x / 9, z / 9) + hash(i, sx + sz, 77) * .5 > .5) add(x, z, i);
-    }
-    sectorNodes(sx, sz).filter(n => (n.type === 'arbol' || n.type === 'frutal') && !this.gone.has(n.id)).forEach((n, k) => {
-      const treeTufts = HD ? 7 : 3;
-      const tuftCount = this.mobileVegetationScale === null ? treeTufts : Math.max(1, Math.round(treeTufts * this.mobileVegetationScale));
-      for (let j = 0; j < tuftCount; j++) {
-        const a = hash(k, j, 78) * 6.28, r = .5 + hash(j, k, 79) * 2;
-        add(n.x + Math.cos(a) * r, n.z + Math.sin(a) * r, k * 9 + j, 1.15);
-      }
-    });
+    const treeTufts = HD ? 7 : 3;
     const flowerCount = HD ? 320 : 110;
-    for (let i = 0; i < (this.mobileVegetationScale === null ? flowerCount : Math.round(flowerCount * this.mobileVegetationScale)); i++) {
-      const x = (sx + hash(i, sx * 13 + sz, 81)) * SECTOR, z = (sz + hash(sz * 19 + i, sx, 82)) * SECTOR;
-      if (noise(x / 6 + 40, z / 6) > .64 && biome(x, z) !== 'pantano' && free(x, z)) flowers.push([x, z, i]);
+    return {
+      key, sector: s, sx, sz, trees, free, add, spots, flowers,
+      grassTarget: this.mobileVegetationScale === null ? grassCount : Math.round(grassCount * this.mobileVegetationScale),
+      tuftCount: this.mobileVegetationScale === null ? treeTufts : Math.max(1, Math.round(treeTufts * this.mobileVegetationScale)),
+      flowerTarget: this.mobileVegetationScale === null ? flowerCount : Math.round(flowerCount * this.mobileVegetationScale),
+      stage: 0, idx: 0,
+    };
+  }
+  stepGrassJob(job, deadlineMs) {
+    const { sx, sz, trees, free, add, spots, flowers } = job;
+    const CHUNK = 120;
+    if (job.stage === 0) {
+      while (job.idx < job.grassTarget) {
+        const end = Math.min(job.grassTarget, job.idx + CHUNK);
+        for (let i = job.idx; i < end; i++) {
+          const x = (sx + hash(i, sz * 31 + sx, 71)) * SECTOR, z = (sz + hash(sx * 17 + i, sz, 72)) * SECTOR;
+          if (noise(x / 9, z / 9) + hash(i, sx + sz, 77) * .5 > .5) add(x, z, i);
+        }
+        job.idx = end;
+        if (performance.now() >= deadlineMs) return null;
+      }
+      job.stage = 1; job.idx = 0;
+    }
+    if (job.stage === 1) {
+      while (job.idx < trees.length) {
+        const end = Math.min(trees.length, job.idx + 12);
+        for (let k = job.idx; k < end; k++) {
+          const n = trees[k];
+          for (let j = 0; j < job.tuftCount; j++) {
+            const a = hash(k, j, 78) * 6.28, r = .5 + hash(j, k, 79) * 2;
+            add(n.x + Math.cos(a) * r, n.z + Math.sin(a) * r, k * 9 + j, 1.15);
+          }
+        }
+        job.idx = end;
+        if (performance.now() >= deadlineMs) return null;
+      }
+      job.stage = 2; job.idx = 0;
+    }
+    if (job.stage === 2) {
+      while (job.idx < job.flowerTarget) {
+        const end = Math.min(job.flowerTarget, job.idx + CHUNK);
+        for (let i = job.idx; i < end; i++) {
+          const x = (sx + hash(i, sx * 13 + sz, 81)) * SECTOR, z = (sz + hash(sz * 19 + i, sx, 82)) * SECTOR;
+          if (noise(x / 6 + 40, z / 6) > .64 && biome(x, z) !== 'pantano' && free(x, z)) flowers.push([x, z, i]);
+        }
+        job.idx = end;
+        if (performance.now() >= deadlineMs) return null;
+      }
+      job.stage = 3;
     }
     const group = new THREE.Group(), o = new THREE.Object3D(), c = new THREE.Color();
     const fill = (geo, material, list, place) => {
@@ -240,15 +278,18 @@ export class WorldView {
     });
     fill(flowerGeo(), this.flowerMat, flowers, ([x, z, i]) => {
       o.position.set(x, height(x, z) - .05, z); o.rotation.y = i; o.scale.setScalar(.7 + hash(i, sz, 83) * .6);
-      c.set(FLOWERS[Math.floor(noise(x / 14, z / 14 + 9) * 9) % FLOWERS.length]);   // cada manchÃ³n, un color dominante
+      c.set(FLOWERS[Math.floor(noise(x / 14, z / 14 + 9) * 9) % FLOWERS.length]);   // cada manchón, un color dominante
     });
     return group;
+  }
+  grass(sx, sz) {
+    return this.stepGrassJob(this.createGrassJob(`${sx},${sz}`, { sx, sz }), Infinity);
   }
   setMobileVegetation(scale) {
     const next = Math.max(.25, Math.min(1, scale));
     if (this.mobileVegetationScale === next) return;
     this.mobileVegetationScale = next;
-    for (const [key, sector] of this.sectors) if (sector.grass) this.refreshGrass(key);
+    for (const [key, sector] of this.sectors) if (sector.lod === 'near') this.grassJobs.set(key, this.createGrassJob(key, sector));
   }
   addObstacle(id, x, z, hx = 0, hz = 0) {
     if (this.obstacles.has(id)) return;
@@ -272,9 +313,8 @@ export class WorldView {
   }
   refreshGrass(key) {
     const s = this.sectors.get(key);
-    if (!s?.grass) return;
-    this.scene.remove(s.grass); s.grass.children.forEach(c => c.dispose());
-    s.grass = this.grass(s.sx, s.sz); this.scene.add(s.grass);
+    if (!s || s.lod !== 'near') return;
+    this.grassJobs.set(key, this.createGrassJob(key, s));
   }
   setClimate(cl) {
     sway.amp.value = .035 + .13 * Math.min(1, Math.max(cl.weather.storm ?? 0, (cl.weather.rain ?? 0) * .6));
@@ -282,10 +322,10 @@ export class WorldView {
   }
   disposeSector(s) {
     this.scene.remove(s.ground); s.ground.geometry.dispose();
-    if (s.grass) { this.scene.remove(s.grass); s.grass.children.forEach(c => c.dispose()); }
-    if (s.res) { this.scene.remove(s.res); s.res.children.forEach(c => c.dispose()); }
+    if (s.grass) { this.scene.remove(s.grass); s.grass.children.forEach(c => c.dispose()); s.grass = null; }
+    if (s.res) { this.scene.remove(s.res); s.res.children.forEach(c => c.dispose()); s.res = null; }
   }
-  // Crea como máximo 1 sector por cuadro y difiere el pasto al cuadro siguiente para evitar tirones
+  // Crea como máximo 1 sector por cuadro y reparte la generación de pasto en chunks con presupuesto de tiempo
   update(x, z, t) {
     const cx = sectorOf(x), cz = sectorOf(z), want = new Set();
     let budget = 1;
@@ -301,27 +341,39 @@ export class WorldView {
       if (cur?.lod === lod || budget <= 0) continue;
       budget--;
       if (cur) this.disposeSector(cur);
-      this.pendingGrass.delete(key);
+      this.grassJobs.delete(key);
       const s = { lod, sx, sz, ground: this.terrain(sx, sz, RES_BY_LOD[lod]) };
       this.scene.add(s.ground);
       if (lod !== 'far') { s.res = this.resources(sx, sz, RES_BY_LOD[lod], lod); this.scene.add(s.res); }
-      if (lod === 'near') this.pendingGrass.add(key);
+      if (lod === 'near') this.grassJobs.set(key, this.createGrassJob(key, s));
       this.sectors.set(key, s);
     }
-    // Generar como máximo 1 bloque de pasto por frame si no se construyó terreno en este frame
-    if (budget > 0 && this.pendingGrass.size) {
-      const nextKey = this.pendingGrass.values().next().value;
-      this.pendingGrass.delete(nextKey);
-      const s = this.sectors.get(nextKey);
-      if (s && s.lod === 'near' && !s.grass) {
-        s.grass = this.grass(s.sx, s.sz);
-        this.scene.add(s.grass);
+    for (const key of this.dirty) this.refreshGrass(key);
+    this.dirty.clear();
+    for (const [key, s] of this.sectors) if (!want.has(key)) { this.grassJobs.delete(key); this.disposeSector(s); this.sectors.delete(key); }
+    // Avanzar la cola incremental de pasto dentro de un presupuesto estricto de tiempo por cuadro
+    if (this.grassJobs.size) {
+      const deadline = performance.now() + (budget > 0 ? 3.5 : 1.5);
+      while (this.grassJobs.size && performance.now() < deadline) {
+        const [nextKey, job] = this.grassJobs.entries().next().value;
+        const cur = this.sectors.get(nextKey);
+        if (!cur || cur !== job.sector || cur.lod !== 'near') {
+          this.grassJobs.delete(nextKey);
+          continue;
+        }
+        const group = this.stepGrassJob(job, deadline);
+        if (!group) break;
+        this.grassJobs.delete(nextKey);
+        if (this.sectors.get(nextKey) === job.sector && cur.lod === 'near') {
+          if (cur.grass) { this.scene.remove(cur.grass); cur.grass.children.forEach(c => c.dispose()); }
+          cur.grass = group;
+          this.scene.add(group);
+        } else {
+          group.children.forEach(c => c.dispose());
+        }
       }
     }
     sway.time.value = t;
-    for (const key of this.dirty) this.refreshGrass(key);
-    this.dirty.clear();
-    for (const [key, s] of this.sectors) if (!want.has(key)) { this.pendingGrass.delete(key); this.disposeSector(s); this.sectors.delete(key); }
     this.water.position.set(Math.round(x / 6) * 6, 0, Math.round(z / 6) * 6);
     if (height(x, z) < 12 && t - this._lastWaterT >= 0.05) {
       this._lastWaterT = t;
