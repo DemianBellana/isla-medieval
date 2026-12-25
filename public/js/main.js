@@ -1020,12 +1020,24 @@ renderer.setAnimationLoop(now => {
       else if (o._lblVis !== false) { o.label.style.cssText = 'display:none'; o._lblVis = false; }
     }
     for (const a of S.animals.values()) {
+      const dist = Math.hypot(a.tx - camera.position.x, a.tz - camera.position.z);
+      a.mesh.visible = dist < 95;
+      if (!a.mesh.visible) continue;
+      // Shadow LOD: solo animales cercanos (<42 m) proyectan sombra
+      const wantSh = M.HD && dist < 42;
+      if (a._shOn !== wantSh) {
+        a._shOn = wantSh;
+        a.mesh.traverse(o => { if (o.isMesh) o.castShadow = wantSh; });
+      }
       const y = floorAt(a.tx, a.tz, height(a.tx, a.tz), []) + (a.act === 'climb' ? 1.7 : 0);
       a.mesh.position.lerp(v3.set(a.tx, y, a.tz), k);
       a.mesh.rotation.y += wrap(a.yaw - a.mesh.rotation.y) * k;
-      a.mesh.visible = a.mesh.position.distanceTo(camera.position) < 100;
-      if (a.mesh.userData.anim) { if (a.mesh.visible) a.mesh.userData.anim(a.mesh.userData, a, t, dt); }
-      else a.mesh.userData.legs.forEach((l, i) => (l.rotation.x = a.moving ? Math.sin(t * 9 + (i === 1 || i === 2 ? Math.PI : 0)) * .6 : 0));
+      // Animation LOD: <35 m a 60 Hz, 35-75 m a 15 Hz, >75 m estático
+      const doAnim = dist < 35 || (dist < 75 && (((a._f = (a._f ?? 0) + 1) & 3) === 0));
+      if (doAnim) {
+        if (a.mesh.userData.anim) a.mesh.userData.anim(a.mesh.userData, a, t, dist < 35 ? dt : dt * 4);
+        else a.mesh.userData.legs.forEach((l, i) => (l.rotation.x = a.moving ? Math.sin(t * 9 + (i === 1 || i === 2 ? Math.PI : 0)) * .6 : 0));
+      }
     }
     // El caballo montado va pegado a su jinete (sin retraso de red)
     for (const [id, rider] of [[S.mount, me], ...[...S.players.values()].map(o => [o.mount, o.mesh])]) {

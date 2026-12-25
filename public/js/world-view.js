@@ -79,6 +79,7 @@ export class WorldView {
     this.mobileVegetationScale = null;
     this.obstacles = new Map();
     this.dirty = new Set();
+    this.pendingGrass = new Set();
     this.flowerMat = mat('#ffffff', { vertexColors: true, name: 'flor' });
     patchShader(this.flowerMat, 'flor', addSway);
     patchShader(tuft().mat, 'pasto', addSway);
@@ -167,12 +168,13 @@ export class WorldView {
       group.add(inst);
     });
   }
-  resources(sx, sz, res = 24) {
+  resources(sx, sz, res = 24, lod = 'near') {
     const group = new THREE.Group(), byType = {};
     for (const n of sectorNodes(sx, sz)) if (!this.gone.has(n.id) && !this.hidden(n)) (byType[n.type] ??= []).push(n);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
     if (byType.rama_seca) { this.branches(group, byType.rama_seca, res); delete byType.rama_seca; }
     const NO_SHADOW_RES = new Set(['piedrita', 'hierba', 'rama_seca']);
+    const allowShadow = HD && lod === 'near';
     for (const [type, list] of Object.entries(byType)) {
       const parts = nodeParts(type);
       parts.forEach(([geo, material, x, y, z], partIdx) => {
@@ -185,7 +187,7 @@ export class WorldView {
         });
         inst.computeBoundingSphere();
         const isSmallBerry = (type === 'arbusto' || type === 'frutal') && partIdx >= 2;
-        inst.castShadow = HD && !NO_SHADOW_RES.has(type) && !isSmallBerry;
+        inst.castShadow = allowShadow && !NO_SHADOW_RES.has(type) && !isSmallBerry;
         inst.receiveShadow = HD;
         group.add(inst);
       });
@@ -266,7 +268,7 @@ export class WorldView {
     const s = this.sectors.get(key);
     if (!s?.res) return;
     this.scene.remove(s.res); s.res.children.forEach(c => c.dispose());
-    s.res = this.resources(s.sx, s.sz, RES_BY_LOD[s.lod]); this.scene.add(s.res);
+    s.res = this.resources(s.sx, s.sz, RES_BY_LOD[s.lod], s.lod); this.scene.add(s.res);
   }
   refreshGrass(key) {
     const s = this.sectors.get(key);
@@ -283,10 +285,10 @@ export class WorldView {
     if (s.grass) { this.scene.remove(s.grass); s.grass.children.forEach(c => c.dispose()); }
     if (s.res) { this.scene.remove(s.res); s.res.children.forEach(c => c.dispose()); }
   }
-  // Crea como mÃ¡ximo 2 sectores por cuadro para no trabar el juego
+  // Crea como máximo 1 sector por cuadro y difiere el pasto al cuadro siguiente para evitar tirones
   update(x, z, t) {
     const cx = sectorOf(x), cz = sectorOf(z), want = new Set();
-    let budget = 2;
+    let budget = 1;
     const R = this.radius;
     const order = [];
     for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) order.push([i, j]);
@@ -299,18 +301,29 @@ export class WorldView {
       if (cur?.lod === lod || budget <= 0) continue;
       budget--;
       if (cur) this.disposeSector(cur);
+      this.pendingGrass.delete(key);
       const s = { lod, sx, sz, ground: this.terrain(sx, sz, RES_BY_LOD[lod]) };
       this.scene.add(s.ground);
-      if (lod !== 'far') { s.res = this.resources(sx, sz, RES_BY_LOD[lod]); this.scene.add(s.res); }
-      if (lod === 'near') { s.grass = this.grass(sx, sz); this.scene.add(s.grass); }
+      if (lod !== 'far') { s.res = this.resources(sx, sz, RES_BY_LOD[lod], lod); this.scene.add(s.res); }
+      if (lod === 'near') this.pendingGrass.add(key);
       this.sectors.set(key, s);
+    }
+    // Generar como máximo 1 bloque de pasto por frame si no se construyó terreno en este frame
+    if (budget > 0 && this.pendingGrass.size) {
+      const nextKey = this.pendingGrass.values().next().value;
+      this.pendingGrass.delete(nextKey);
+      const s = this.sectors.get(nextKey);
+      if (s && s.lod === 'near' && !s.grass) {
+        s.grass = this.grass(s.sx, s.sz);
+        this.scene.add(s.grass);
+      }
     }
     sway.time.value = t;
     for (const key of this.dirty) this.refreshGrass(key);
     this.dirty.clear();
-    for (const [key, s] of this.sectors) if (!want.has(key)) { this.disposeSector(s); this.sectors.delete(key); }
+    for (const [key, s] of this.sectors) if (!want.has(key)) { this.pendingGrass.delete(key); this.disposeSector(s); this.sectors.delete(key); }
     this.water.position.set(Math.round(x / 6) * 6, 0, Math.round(z / 6) * 6);
-    if (t - this._lastWaterT >= 0.05) {
+    if (height(x, z) < 12 && t - this._lastWaterT >= 0.05) {
       this._lastWaterT = t;
       const p = this.water.geometry.attributes.position;
       for (let i = 0; i < p.count; i++) {

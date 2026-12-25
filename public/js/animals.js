@@ -22,14 +22,14 @@ const cache = {};
 function shapes(type) {
   const { s: [w, h, l], leg, col, face, nose, mz, ear } = SPEC[type] ?? SPEC.oveja;
   const r = Math.min(w, h) / 2, cy = leg + h / 2, hy = leg + h * .9, hz = -l / 2 - .05;
-  const cell = Math.max(.011, r / 11), k = r * .4;
+  const cell = Math.max(.024, r / 5.8), k = r * .4;
   if (type === 'gallina') return {
     head: [0, leg + h * 1.15, -l * .42],
     body: sculpt([C([0, cy, -.05], .13, [0, cy + .01, .09], .1), C([0, cy + .05, -.1], .08, [0, leg + h * 1.15, -l * .42], .05),
       C([0, cy + .05, .1], .07, [0, cy + .2, .22], .02), ...[-1, 1].map(s => C([s * .12, cy + .03, -.03], .055, [s * .11, cy, .14], .02))],
       { tint: col, grain: .16, cell, k: .04 }),
-    skull: sculpt([C([0, .02, -.02], .065)], { tint: col, cell: .009 }),
-    extras: sculpt([C([0, .085, -.05], .022, [0, .075, .02], .016), C([0, -.02, -.08], .017, [0, -.07, -.07], .012)], { tint: '#c9382c', cell: .006, k: .012 }),
+    skull: sculpt([C([0, .02, -.02], .065)], { tint: col, cell: .015 }),
+    extras: sculpt([C([0, .085, -.05], .022, [0, .075, .02], .016), C([0, -.02, -.08], .017, [0, -.07, -.07], .012)], { tint: '#c9382c', cell: .011, k: .012 }),
     beak: [.028, .08, '#e8a030'], eyes: [.052, .035, -.055],
   };
   const hs = Math.min(w, .6), sk = hs * (type === 'oso' ? .36 : type === 'conejo' ? .38 : .31);
@@ -67,8 +67,8 @@ function shapes(type) {
   return {
     head: [0, hy, hz],
     body: sculpt(trunk, { tint: col, grain: type === 'oveja' ? .12 : .22, cell, k, carve: wool, paint: spots }),
-    skull: sculpt(skull, { tint: face, grain: .16, cell: Math.max(.008, cell * .65), k: Math.min(.04, r * .35), paint: (x, y, z) => z < tip[2] + mz[1] * .5 ? nose : null }),
-    extras: bone.length ? sculpt(bone, { tint: '#ddd0b0', grain: .2, cell: .011, k: .015 }) : null,
+    skull: sculpt(skull, { tint: face, grain: .16, cell: Math.max(.014, cell * .65), k: Math.min(.04, r * .35), paint: (x, y, z) => z < tip[2] + mz[1] * .5 ? nose : null }),
+    extras: bone.length ? sculpt(bone, { tint: '#ddd0b0', grain: .2, cell: .016, k: .015 }) : null,
     eyes: [sk * .72, .11, -.07 - sk * .72],
   };
 }
