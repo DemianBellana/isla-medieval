@@ -44,7 +44,57 @@ export const CHURCH_BENCHES = [
   { id: 'bench_e3', x: -0.6, z: -40.6, yaw: 0 },
 ];
 export const inChurch = (x, z, pad = 0) => x >= CHURCH_BOUNDS.minX - pad && x <= CHURCH_BOUNDS.maxX + pad && z >= CHURCH_BOUNDS.minZ - pad && z <= CHURCH_BOUNDS.maxZ + pad;
-export const TOWN_BOXES = [...TOWN.iglesiaWalls, ...TOWN.bancoWalls, ...TOWN.casas, TOWN.carro];
+
+// Fuente central y los 18 puestos de los 6 sectores del Gran Mercado Medieval (0 superposiciones, r <= 26m)
+export const FOUNTAIN_BOX = [0, 0, 4.6, 4.6, 2.2];
+export const MARKET_STALLS = [
+  // Sector 1: Agricultura y Alimentos (Ala SO, junto a Clara)
+  { id: 's1_frutas',      sector: 1, x: -20.0, z:   7.5, w: 2.4, d: 3.6, yaw:  Math.PI / 2, variant: 0, goods: 'fruit' },
+  { id: 's1_verduras',    sector: 1, x: -20.0, z:  13.5, w: 2.4, d: 3.6, yaw:  Math.PI / 2, variant: 1, goods: 'veg' },
+  { id: 's1_trigo',       sector: 1, x: -13.0, z:  12.5, w: 2.4, d: 3.6, yaw: -Math.PI / 2, variant: 2, goods: 'grain' },
+  // Sector 2: Carnicería y Pescadería (Ala NE, junto a Tomás y ruta al puerto)
+  { id: 's2_pescado',     sector: 2, x:  20.0, z:  -7.5, w: 2.4, d: 3.6, yaw: -Math.PI / 2, variant: 1, goods: 'fish' },
+  { id: 's2_carne',       sector: 2, x:  20.0, z: -13.5, w: 2.4, d: 3.6, yaw: -Math.PI / 2, variant: 0, goods: 'meat' },
+  { id: 's2_salazon',     sector: 2, x:  13.0, z: -12.5, w: 2.4, d: 3.6, yaw:  Math.PI / 2, variant: 2, goods: 'cured' },
+  // Sector 3: Herrería (Ala NO, junto a la forja de Borin)
+  { id: 's3_herramientas',sector: 3, x: -20.0, z:  -7.5, w: 2.4, d: 3.6, yaw:  Math.PI / 2, variant: 1, goods: 'tools' },
+  { id: 's3_armas',       sector: 3, x: -20.0, z: -13.5, w: 2.4, d: 3.6, yaw:  Math.PI / 2, variant: 2, goods: 'weapons' },
+  { id: 's3_herrajes',    sector: 3, x: -13.0, z: -12.5, w: 2.4, d: 3.6, yaw: -Math.PI / 2, variant: 0, goods: 'iron' },
+  // Sector 4: Carpintería y Materiales (Ala SE, junto a Bruno y carreta mercantil)
+  { id: 's4_madera',      sector: 4, x:  20.0, z:   7.5, w: 2.4, d: 3.6, yaw: -Math.PI / 2, variant: 2, goods: 'lumber' },
+  { id: 's4_muebles',     sector: 4, x:  20.0, z:  13.5, w: 2.4, d: 3.6, yaw: -Math.PI / 2, variant: 0, goods: 'carpentry' },
+  { id: 's4_materiales',  sector: 4, x:  13.0, z:  13.5, w: 2.4, d: 3.4, yaw:  Math.PI / 2, variant: 1, goods: 'stone' },
+  // Sector 5: Artesanía y Vestimenta (Pabellón Norte-Este)
+  { id: 's5_telas',       sector: 5, x:   2.5, z: -21.0, w: 3.2, d: 2.4, yaw:  0,           variant: 0, goods: 'cloth' },
+  { id: 's5_ropa',        sector: 5, x:   6.8, z: -21.0, w: 3.2, d: 2.4, yaw:  0,           variant: 1, goods: 'garments' },
+  { id: 's5_artesania',   sector: 5, x:  11.1, z: -21.0, w: 3.2, d: 2.4, yaw:  0,           variant: 2, goods: 'pottery' },
+  // Sector 6: Comercio General (Pabellón Sur-Oeste)
+  { id: 's6_provisiones', sector: 6, x:  -2.5, z:  21.0, w: 3.2, d: 2.4, yaw:  Math.PI,     variant: 1, goods: 'provisions' },
+  { id: 's6_especias',    sector: 6, x:  -6.8, z:  21.0, w: 3.2, d: 2.4, yaw:  Math.PI,     variant: 0, goods: 'spices' },
+  { id: 's6_general',     sector: 6, x: -11.1, z:  21.0, w: 3.2, d: 2.4, yaw:  Math.PI,     variant: 2, goods: 'general' },
+];
+export const MARKET_BOXES = MARKET_STALLS.map(s => [s.x, s.z, s.w, s.d, 2.8]);
+
+// Zonas de plaza y avenidas adoquinadas donde no debe brotar césped ni flores silvestres
+export function inCityRoadOrPlaza(x, z) {
+  if (Math.hypot(x, z) <= SPAWN.r + 0.8) return true;
+  // Avenida Norte (Plaza -> Iglesia)
+  if (x >= -7.4 && x <= -0.6 && z >= -34.2 && z <= -9.5) return true;
+  // Avenida Sur (Plaza -> Banco Real)
+  if (x >= 0.6 && x <= 7.4 && z >= 9.5 && z <= 35.0) return true;
+  // Avenida Este (Plaza -> Puerto de Mateo)
+  if (x >= 9.5 && x <= 92.0 && z >= -3.4 && z <= 3.4) return true;
+  // Avenida Oeste (Plaza -> Salida Oeste)
+  if (x >= -52.0 && x <= -9.5 && z >= -3.4 && z <= 3.4) return true;
+  // Accesos secundarios a talleres y casas
+  if (x >= 22.0 && x <= 32.0 && z >= -15.5 && z <= -9.5) return true;   // Tomás
+  if (x >= -34.0 && x <= -22.0 && z >= -11.0 && z <= -5.5) return true; // Borin
+  if (x >= -29.0 && x <= -20.0 && z >= 16.0 && z <= 25.5) return true;  // Clara
+  if (x >= 21.0 && x <= 29.0 && z >= 15.5 && z <= 22.5) return true;    // Bruno
+  return false;
+}
+
+export const TOWN_BOXES = [...TOWN.iglesiaWalls, ...TOWN.bancoWalls, ...TOWN.casas, TOWN.carro, FOUNTAIN_BOX, ...MARKET_BOXES];
 // Muelle público del Puerto del Este (caminable en cliente y servidor, desde la orilla x=91 hasta aguas profundas x=117)
 export const DOCKS = [
   { x: 101.5, z: 0, hx: 10.5, hz: 2.0, y: 0.95 }, // pasarela principal x=91..112, z=-2..2

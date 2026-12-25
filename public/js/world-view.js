@@ -1,6 +1,6 @@
-﻿// Carga por sectores con LOD: cerca = detalle + recursos instanciados; lejos = terreno simple.
+// Carga por sectores con LOD: cerca = detalle + recursos instanciados; lejos = terreno simple.
 import * as THREE from 'three';
-import { SECTOR, WATER, SPAWN, CAVES, CAVE_ROCKS, hash, height, biome, sectorNodes, sectorOf, waveHeight, inChurch, inBank, underFootprint } from '/shared/world.js';
+import { SECTOR, WATER, SPAWN, CAVES, CAVE_ROCKS, hash, height, biome, sectorNodes, sectorOf, waveHeight, inChurch, inBank, inCityRoadOrPlaza, underFootprint } from '/shared/world.js';
 import { buildTown } from './town.js';
 import { HD, mat, mesh, texture, nodeParts, branchParts, caveRock, tuft, boxG, cylG } from './models.js';
 
@@ -91,16 +91,13 @@ export class WorldView {
     this.landmarks();
   }
   landmarks() {
-    // Plaza central con fuente y mercado
-    const plaza = new THREE.Group();
-    mesh(cylG(9, 9, .15, 16), mat('#ffffff', { map: (() => { const t = texture('cobble', [150, 136, 112], 40, 'brick').clone(); t.repeat.set(6, 6); t.needsUpdate = true; return t; })() }), 0, 3.05, 0, plaza);
-    mesh(cylG(2, 2.3, .8, 8), mat('#8c8880'), 0, 3.4, 0, plaza);
-    mesh(cylG(1.7, 1.7, .1, 8), mat('#4a90d0'), 0, 3.82, 0, plaza);
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; mesh(boxG(.3, 2.5, .3), mat('#6a4a2a'), Math.cos(a) * SPAWN.r, 4.2, Math.sin(a) * SPAWN.r, plaza); }
-    this.scene.add(plaza);
+    // Ciudad medieval (plaza central + fuente esculpida, iglesia, banco real, mercado de 6 sectores, calles y vida urbana)
     const townParts = buildTown(this.scene);
+    this.town = townParts ?? null;
+    this.plaza = townParts?.plaza ?? null;
     this.church = townParts?.church ?? null;
     this.bank = townParts?.bank ?? null;
+    this.market = townParts?.market ?? null;
     const { geo, mat: m } = caveRock();
     for (const r of CAVE_ROCKS) mesh(geo, m, r.x, height(r.x, r.z) + 1.4, r.z, this.scene);
     for (const c of CAVES) {
@@ -183,7 +180,7 @@ export class WorldView {
     const spots = [], flowers = [], x0 = sx * SECTOR, z0 = sz * SECTOR;
     const blocked = [...this.obstacles.values()].filter(([x, z]) => x > x0 - 4 && x < x0 + SECTOR + 4 && z > z0 - 4 && z < z0 + SECTOR + 4);
     const branches = sectorNodes(sx, sz).filter(n => n.type === 'rama_seca' && !this.gone.has(n.id));
-    const free = (x, z) => !branches.some(n => (x - n.x) ** 2 + (z - n.z) ** 2 < .8) && Math.hypot(x, z) > SPAWN.r && !inChurch(x, z, 1.1) && !inBank(x, z, 1.1) && height(x, z) > WATER + .15
+    const free = (x, z) => !branches.some(n => (x - n.x) ** 2 + (z - n.z) ** 2 < .8) && !inCityRoadOrPlaza(x, z) && !inChurch(x, z, 1.1) && !inBank(x, z, 1.1) && height(x, z) > WATER + .15
       && GREEN.includes(biome(x, z)) && !blocked.some(([ox, oz]) => (x - ox) ** 2 + (z - oz) ** 2 < 9);
     const add = (x, z, i, boost = 1) => {
       if (!free(x, z)) return;

@@ -4,6 +4,10 @@ import { TOWN, DOCKS, height } from '/shared/world.js';
 import { mat, mesh, texture, boxG, cylG, coneG, HD } from './models.js';
 import { buildChurch } from './church.js';
 import { buildBankBuilding } from './bank-building.js';
+import { buildCityMarket } from './city-market.js';
+import { buildCentralPlaza } from './city-plaza.js';
+import { buildCityRoads } from './city-roads.js';
+import { buildCityProps } from './city-props.js';
 
 const tiled = (name, color, spread, pattern, rx, ry) => {
   const t = texture(name, color, spread, pattern).clone(); t.repeat.set(rx, ry); t.needsUpdate = true;
@@ -14,26 +18,93 @@ function gable(w, h, d) {                     // techo a dos aguas
   const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2);
   return g;
 }
+
+const HOUSE_STYLES = [
+  { plaster: [204, 186, 154], roof: [122, 66, 50], shutter: '#4d6640', balcony: false, stoneWall: false }, // Casa NE (Tomás)
+  { plaster: [192, 178, 158], roof: [76, 74, 82],  shutter: '#5b3b28', balcony: true,  stoneWall: false }, // Casa E (2 plantas)
+  { plaster: [212, 192, 160], roof: [108, 72, 48], shutter: '#3e5468', balcony: false, stoneWall: false }, // Casa SE (Bruno)
+  { plaster: [164, 154, 138], roof: [82, 68, 62],  shutter: '#5a3228', balcony: false, stoneWall: true  }, // Casa NW (Borin - piedra)
+  { plaster: [200, 182, 148], roof: [118, 74, 52], shutter: '#4c5c3e', balcony: false, stoneWall: false }, // Casa W
+  { plaster: [216, 198, 164], roof: [128, 76, 54], shutter: '#6e472c', balcony: true,  stoneWall: false }, // Casa SW (Clara - 2 plantas)
+];
+
 export function buildTown(scene) {
-  const stone = tiled('ashlar', [158, 148, 130], 30, 'brick', 4, 3), plaster = tiled('plaster', [196, 180, 152], 22, '', 2, 1);
-  const roof = tiled('tiles', [104, 68, 56], 34, 'brick', .5, .5), wood = tiled('beam', [88, 62, 42], 26, 'plank', 1, 1);
-  const glass = mat('#1d2430', { roughness: .25, metalness: .4 });
+  const stone = tiled('ashlar', [150, 140, 124], 30, 'brick', 4, 3);
+  const darkStone = tiled('ashlarDark', [118, 110, 98], 26, 'brick', 3, 2);
+  const wood = tiled('beam', [84, 58, 38], 26, 'plank', 1, 1);
+  const iron = mat('#34383e', { roughness: 0.5, metalness: 0.65 });
+  const warmWindowMat = mat('#2a303c', { emissive: '#ffae48', emissiveIntensity: 0.05, roughness: 0.25, metalness: 0.35 });
+  const houseLanternMat = mat('#ffd27d', { emissive: '#ff9628', emissiveIntensity: 0.12, roughness: 0.3 });
 
-  for (const [x, z, w, d, h] of TOWN.casas) {
+  TOWN.casas.forEach(([x, z, w, d, h], idx) => {
+    const st = HOUSE_STYLES[idx % HOUSE_STYLES.length];
+    const wallMat = st.stoneWall ? stone : tiled(`plaster_${idx}`, st.plaster, 20, '', 2, 1);
+    const roofMat = tiled(`tiles_${idx}`, st.roof, 30, 'brick', 0.55, 0.55);
+    const shutterMat = mat(st.shutter, { roughness: 0.85 });
+
     const g = new THREE.Group(); g.position.set(x, height(x, z), z); scene.add(g);
-    mesh(boxG(w, h * .62, d), plaster, 0, h * .31, 0, g);
-    mesh(boxG(w + .1, .8, d + .1), stone, 0, .4, 0, g);
-    mesh(gable(w + .9, h * .55, d + .5), roof, 0, h * .62, 0, g);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(boxG(.22, h * .62, .22), wood, sx * w / 2, h * .31, sz * d / 2, g);
-    const face = z > 0 ? -1 : 1;
-    mesh(boxG(1.1, 2, .12), wood, 0, 1, face * (d / 2 + .02), g);
-    for (const sx of [-1, 1]) { mesh(boxG(1, 1, .14), wood, sx * w * .3, 2, face * d / 2, g); mesh(boxG(.8, .8, .18), glass, sx * w * .3, 2, face * d / 2, g); }
-    mesh(boxG(.7, 1.8, .7), stone, w * .25, h, 0, g);
-  }
+    const wallH = h * 0.64;
+    // Cuerpo principal + zócalo de piedra robusto
+    mesh(boxG(w, wallH, d), wallMat, 0, wallH / 2, 0, g);
+    mesh(boxG(w + 0.16, 0.92, d + 0.16), darkStone, 0, 0.46, 0, g);
+    // Techo a dos aguas con alero más marcado y cumbrera de madera
+    mesh(gable(w + 1.15, h * 0.56, d + 0.8), roofMat, 0, wallH, 0, g);
+    mesh(boxG(0.24, 0.24, d + 0.9), wood, 0, wallH + h * 0.56 - 0.05, 0, g);
 
-  // Iglesia medieval principal + Banco Real Medieval (ambos 100% transitables)
+    // Entramado medieval (half-timbered): esquinas, viga media y traviesas verticales
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) mesh(boxG(0.24, wallH, 0.24), wood, sx * w / 2, wallH / 2, sz * d / 2, g);
+    mesh(boxG(w + 0.12, 0.18, d + 0.12), wood, 0, wallH - 0.08, 0, g);
+    mesh(boxG(w + 0.1, 0.16, d + 0.1), wood, 0, wallH * 0.56, 0, g);
+
+    const face = z > 0 ? -1 : 1;
+    // Puerta medieval con escalón de piedra, marco y alero pequeño
+    mesh(boxG(1.55, 0.2, 0.7), darkStone, 0, 0.1, face * (d / 2 + 0.3), g);
+    mesh(boxG(1.26, 2.18, 0.18), wood, 0, 1.12, face * (d / 2 + 0.03), g);
+    mesh(boxG(1.02, 1.98, 0.22), mat('#5c3d24', { roughness: 0.88 }), 0, 1.06, face * (d / 2 + 0.04), g);
+    mesh(boxG(1.6, 0.14, 0.65), roofMat, 0, 2.32, face * (d / 2 + 0.28), g);
+    // Farol cálido junto a la puerta
+    mesh(boxG(0.1, 0.1, 0.36), iron, 0.82, 2.05, face * (d / 2 + 0.18), g);
+    mesh(boxG(0.2, 0.28, 0.2), iron, 0.82, 1.88, face * (d / 2 + 0.32), g);
+    mesh(boxG(0.13, 0.2, 0.13), houseLanternMat, 0.82, 1.88, face * (d / 2 + 0.32), g);
+
+    // Ventanas frontales con marco, cruceta y postigos abiertos (iluminan de noche)
+    for (const sx of [-1, 1]) {
+      const wx = sx * w * 0.31, wz = face * (d / 2 + 0.02);
+      mesh(boxG(1.06, 1.08, 0.14), wood, wx, 2.02, wz, g);
+      mesh(boxG(0.84, 0.86, 0.18), warmWindowMat, wx, 2.02, wz, g);
+      mesh(boxG(0.84, 0.06, 0.2), wood, wx, 2.02, wz, g);
+      mesh(boxG(0.06, 0.86, 0.2), wood, wx, 2.02, wz, g);
+      mesh(boxG(0.36, 0.96, 0.08), shutterMat, wx - 0.66, 2.02, wz + face * 0.03, g);
+      mesh(boxG(0.36, 0.96, 0.08), shutterMat, wx + 0.66, 2.02, wz + face * 0.03, g);
+    }
+    // Ventanas laterales
+    for (const sx of [-1, 1]) {
+      const sideX = sx * (w / 2 + 0.02);
+      mesh(boxG(0.14, 0.96, 0.96), wood, sideX, 2.0, 0, g);
+      mesh(boxG(0.18, 0.76, 0.76), warmWindowMat, sideX, 2.0, 0, g);
+    }
+
+    // Balcón medieval con baranda en casas altas (h >= 5.8)
+    if (st.balcony) {
+      const by = wallH - 0.55;
+      mesh(boxG(3.2, 0.14, 1.15), wood, 0, by, face * (d / 2 + 0.52), g);
+      mesh(boxG(3.2, 0.1, 0.1), wood, 0, by + 0.82, face * (d / 2 + 1.04), g);
+      for (const bx of [-1.45, -0.5, 0.5, 1.45]) mesh(boxG(0.1, 0.82, 0.1), wood, bx, by + 0.42, face * (d / 2 + 1.04), g);
+      mesh(boxG(0.95, 1.15, 0.16), warmWindowMat, 0, by + 0.68, face * (d / 2 + 0.02), g);
+    }
+
+    // Chimenea de piedra con remate escalonado
+    mesh(boxG(0.76, 2.0, 0.76), darkStone, w * 0.26, h * 0.98, -face * d * 0.15, g);
+    mesh(boxG(0.94, 0.2, 0.94), stone, w * 0.26, h * 0.98 + 1.02, -face * d * 0.15, g);
+  });
+
+  // Red de calles adoquinadas y caminos secundarios + Plaza + Iglesia + Banco + Gran Mercado
+  const roadsCtrl = buildCityRoads(scene);
+  const plazaCtrl = buildCentralPlaza(scene);
   const churchCtrl = buildChurch(scene);
   const bankCtrl = buildBankBuilding(scene);
+  const marketCtrl = buildCityMarket(scene);
+  const propsCtrl = buildCityProps(scene);
 
   const [cx, cz] = TOWN.carro, cart = new THREE.Group();
   cart.position.set(cx, height(cx, cz) + .15, cz); scene.add(cart);
@@ -83,5 +154,19 @@ export function buildTown(scene) {
   mesh(boxG(.65, .60, .65), wood, 113.85, 1.25, -5.4, dock);
   mesh(cylG(.36, .38, .85, 10), darkPost, 113.2, 1.37, 5.2, dock);
   mesh(cylG(.34, .36, .80, 10), wood, 113.95, 1.35, 5.5, dock);
-  return { church: churchCtrl, bank: bankCtrl };
+  return {
+    plaza: plazaCtrl,
+    church: churchCtrl,
+    bank: bankCtrl,
+    market: marketCtrl,
+    roads: roadsCtrl,
+    update(t, dt, dayMix) {
+      const night = Math.max(0, Math.min(1, 1 - dayMix * 1.35));
+      warmWindowMat.emissiveIntensity = 0.04 + night * 1.15;
+      houseLanternMat.emissiveIntensity = 0.12 + night * 1.5;
+      plazaCtrl?.update(t, dayMix);
+      marketCtrl?.update(t, dayMix);
+      propsCtrl?.update(t, dt, dayMix);
+    },
+  };
 }

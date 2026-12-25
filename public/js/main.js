@@ -1121,6 +1121,7 @@ renderer.setAnimationLoop(now => {
     workshops.update(t);
     world.church?.update(t, dt, dayMix);
     world.bank?.update(t, dayMix);
+    world.town?.update(t, dt, dayMix);
     npcView.update(t, dt, camera, S.pos);
     parcelHighlight.update(t, dt, S.pos, S.parcels, S.id, S.playing && !S.dead);
     audio.update(dt, camera, dayInfo);

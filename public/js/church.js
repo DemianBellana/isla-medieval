@@ -109,15 +109,40 @@ export function buildChurch(scene) {
   mesh(boxG(6.4, H, WT), stoneOut, 4.8, H / 2, D / 2 - WT / 2, root);
   mesh(boxG(3.4, H - 3.6, WT), stoneOut, 0, 3.6 + (H - 3.6) / 2, D / 2 - WT / 2, root);
 
-  // Marco arqueado y doble puerta de madera ABIERTA (siempre accesible)
+  // Marco arqueado, pórtico saliente con frontón, escalinata de atrio y doble puerta de madera ABIERTA (siempre accesible)
   mesh(boxG(3.5, 0.28, 0.85), stoneIn, 0, 3.65, D / 2 - 0.3, root);
+  // Zócalo perimetral de piedra (dejando libre el vano de la puerta sur x=-1.6..1.6) y cornisa superior bajo el alero
+  mesh(boxG(W + 0.35, 0.85, 0.85), stoneIn, 0, 0.42, -D / 2 + 0.3, root);
+  mesh(boxG(0.85, 0.85, D + 0.35), stoneIn, -W / 2 + 0.3, 0.42, 0, root);
+  mesh(boxG(0.85, 0.85, D + 0.35), stoneIn,  W / 2 - 0.3, 0.42, 0, root);
+  mesh(boxG(6.3, 0.85, 0.85), stoneIn, -4.9, 0.42, D / 2 - 0.3, root);
+  mesh(boxG(6.3, 0.85, 0.85), stoneIn,  4.9, 0.42, D / 2 - 0.3, root);
+  mesh(boxG(W + 0.45, 0.28, D + 0.45), stoneIn, 0, H - 0.14, 0, root);
+  // Escalinata de piedra del atrio sur (z = +7..+9.4 local)
+  mesh(boxG(5.4, 0.16, 2.2), floorMat, 0, 0.08, D / 2 + 1.1, root);
+  mesh(boxG(4.4, 0.22, 1.2), stoneIn, 0, 0.11, D / 2 + 0.55, root);
+  // Pórtico con 2 columnas de piedra, arquitrabe y 2 faroles cálidos en la fachada sur
   for (const s of [-1, 1]) {
     mesh(boxG(0.32, 3.65, 0.85), stoneIn, s * 1.65, 1.825, D / 2 - 0.3, root);
+    mesh(cylG(0.24, 0.28, 3.8, 8), stoneIn, s * 2.15, 1.95, D / 2 + 0.85, root);
+    mesh(boxG(0.65, 0.24, 0.65), stoneOut, s * 2.15, 3.85, D / 2 + 0.85, root);
+    // Farol exterior de hierro forjado a cada lado de la puerta
+    mesh(boxG(0.14, 0.14, 0.55), iron, s * 2.45, 3.15, D / 2 + 0.42, root);
+    mesh(boxG(0.26, 0.38, 0.26), iron, s * 2.45, 2.92, D / 2 + 0.66, root);
+    const extFlame = mesh(boxG(0.18, 0.26, 0.18), flameMat, s * 2.45, 2.92, D / 2 + 0.66, root);
+    flames.push(extFlame);
+    // Jardinera de piedra + ciprés flanqueando la fachada
+    mesh(boxG(1.3, 0.46, 1.3), stoneIn, s * 5.8, 0.23, D / 2 + 1.0, root);
+    mesh(coneG(0.55, 2.6, 7), mat('#2f5528', { roughness: 0.9 }), s * 5.8, 1.7, D / 2 + 1.0, root);
     const leaf = mesh(boxG(1.35, 3.45, 0.14), darkWood, s * 2.1, 1.78, D / 2 - 0.95, root);
     leaf.rotation.y = s * 1.18; // abiertas hacia adentro invitando a entrar
     mesh(boxG(1.25, 0.12, 0.18), iron, s * 2.1, 2.55, D / 2 - 0.95, root).rotation.y = s * 1.18;
     mesh(boxG(1.25, 0.12, 0.18), iron, s * 2.1, 0.95, D / 2 - 0.95, root).rotation.y = s * 1.18;
   }
+  mesh(boxG(4.9, 0.36, 1.3), stoneOut, 0, 4.05, D / 2 + 0.48, root);
+  const porchRoof = mesh(coneG(2.6, 1.1, 4), roofMat, 0, 4.7, D / 2 + 0.48, root);
+  porchRoof.rotation.y = Math.PI / 4;
+  porchRoof.scale.set(1.25, 1, 0.65);
 
   // Contrafuertes exteriores y pilares interiores con vigas de madera a la vista
   for (const bz of [-5.2, -1.8, 1.6, 5.0]) {
