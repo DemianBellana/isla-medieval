@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CITY_NPCS, CITY_NPC_BY_ID } from '/shared/npcs.js';
 import { height } from '/shared/world.js';
 import * as M from './models.js';
+import { buildVillageGardenBed } from './crops.js';
 
 const { mat, mesh, texture, boxG, cylG, coneG, HD } = M;
 
@@ -125,20 +126,10 @@ export function buildCityWorkshops(scene) {
     const farm = new THREE.Group();
     farm.position.set(x, y, z);
     g.add(farm);
-    // 3 canteros con surcos de tierra labrada
-    for (let row = -1; row <= 1; row++) {
-      mesh(boxG(4.6, 0.14, 0.72), soil, 0, 0.07, row * 1.05, farm);
-      for (let col = -1.9; col <= 1.9; col += 0.55) {
-        if (row <= 0) {
-          // Espigas de trigo dorado
-          mesh(cylG(0.04, 0.06, 0.62, 5), mat('#c9a63c'), col, 0.40, row * 1.05, farm);
-        } else {
-          // Hojas de zanahoria fresca
-          mesh(coneG(0.16, 0.32, 6), mat('#3e8532'), col, 0.28, row * 1.05, farm);
-          mesh(cylG(0.05, 0.03, 0.12, 5), mat('#df7620'), col, 0.14, row * 1.05, farm);
-        }
-      }
-    }
+    // 3 canteros medievales con marco de madera, surcos de tierra y cultivos variados (trigo, zanahoria y repollo)
+    buildVillageGardenBed(farm, { width: 4.5, depth: 0.86, species: 'semilla_trigo', stage: 5, rows: 2, x: 0, z: -1.10, mat, mesh, boxG, woodMat: wood, hd: HD });
+    buildVillageGardenBed(farm, { width: 4.5, depth: 0.86, species: 'semilla_zanahoria', stage: 5, rows: 2, x: 0, z: 0.0, mat, mesh, boxG, woodMat: wood, hd: HD });
+    buildVillageGardenBed(farm, { width: 4.5, depth: 0.86, species: 'repollo', stage: 5, rows: 2, x: 0, z: 1.10, mat, mesh, boxG, woodMat: wood, hd: HD });
     // Cerquita baja de madera rodeando la huerta (abierta del lado sur para que Clara trabaje sin atravesarla)
     for (const px of [-2.6, 0, 2.6]) mesh(boxG(0.12, 0.65, 0.12), darkWood, px, 0.32, -1.75, farm);
     mesh(boxG(5.3, 0.09, 0.08), wood, 0, 0.52, -1.75, farm);

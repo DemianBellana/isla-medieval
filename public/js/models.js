@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createRiggedHumanoid, applyTool, applyEquipment } from './character/rig.js';
 import { updateHumanoidAnimation, triggerAction, ANIM } from './character/animator.js';
 import { buildAnimal } from './animals.js';
+import { buildCropPlot, updateCropPlot as _updateCropPlot } from './crops.js';
 import { createFirstPersonRig } from './character/first-person.js';
 import { TOUCH } from './mobile.js';
 
@@ -214,7 +215,15 @@ export function nodeParts(type) {
     if (type === 'arbol') return [trunk(4.2, .14, .36), [crown(1.9, 3.6, 130, 1), (seasonalMats.tree ??= foliage('#5d7a33', 'tree')), 0, 4.4, 0]];
     if (type === 'frutal') return [trunk(2, .15, .3), [crown(1.7, 1.8, 90, 2), (seasonalMats.fruit ??= foliage('#6f8f3a', 'fruit')), 0, 2.8, 0], [ico(.13), mat('#c9372a'), .9, 2.3, .9], [ico(.13), mat('#c9372a'), -1.1, 2.7, .5], [ico(.13), mat('#d98a2b'), .2, 2.1, -1.3]];
     if (type === 'piedrita') return [[rockG(.2), stone(), 0, .09, 0], [rockG(.13), stone(), .32, .06, .14], [rockG(.1), stone(), -.22, .05, .25]];
-    if (type === 'arbusto') return [[crown(.75, .8, 30, 3), (seasonalMats.bush ??= foliage('#587535', 'bush')), 0, .5, 0], [ico(.09), mat('#6b3a9c'), .45, .7, .35], [ico(.09), mat('#6b3a9c'), -.4, .85, .3]];
+    if (type === 'arbusto') return [
+      [crown(.78, .82, 36, 3), (seasonalMats.bush ??= foliage('#587535', 'bush')), 0, .50, 0],
+      [ico(.075), mat('#7a2f6e'), .42, .68, .34],
+      [ico(.065), mat('#6b2a88'), .35, .74, .26],
+      [ico(.075), mat('#8a3062'), -.38, .80, .28],
+      [ico(.065), mat('#6b2a88'), -.32, .62, -.34],
+      [ico(.070), mat('#7a2f6e'), .24, .82, -.30],
+      [ico(.060), mat('#8a3062'), -.16, .66, .42],
+    ];
     if (type === 'hierba') return [[tuft().geo, tuft().mat, 0, 0, 0], [tuft().geo, tuft().mat, .35, 0, .25], [tuft().geo, tuft().mat, -.3, 0, -.2]];
     if (type === 'roca') return [[rockG(1), stone(), 0, .35, 0]];
     if (type === 'hierro') return [[rockG(1), mat('#ffffff', { map: texture('ore', [112, 92, 84], 60) }), 0, .35, 0], [rockG(.3), mat('#b9713d', { metalness: .5, roughness: .5 }), .65, .8, .3], [rockG(.24), mat('#b9713d', { metalness: .5, roughness: .5 }), -.5, .9, -.45]];
@@ -384,7 +393,7 @@ export function structure(type) {
   else if (type === 'fogata') { for (let i = 0; i < 3; i++) { const l = mesh(cylG(.08, .08, .9), bark(), 0, .12, 0, g); l.rotation.set(0, i * 1.05, Math.PI / 2); } const f = mesh(coneG(.25, .7, 5), mat('#ffb030', { emissive: '#ff6600' }), 0, .45, 0, g); f.name = 'flame';
     const sm = new THREE.Group(); sm.name = 'smoke'; sm.visible = false; g.add(sm);
     for (let i = 0; i < 3; i++) mesh(boxG(.14, .14, .14), mat('#8d8a86', { transparent: true, opacity: .45 }), 0, .6, 0, sm); }
-  else if (type === 'cultivo') { mesh(boxG(2, .16, 2), mat('#5a3b22'), 0, .08, 0, g); const p = new THREE.Group(); p.name = 'plants'; g.add(p); for (let i = 0; i < 9; i++) mesh(coneG(.18, .9, 4), mat('#6fae3a'), (i % 3 - 1) * .6, .55, (Math.floor(i / 3) - 1) * .6, p); p.visible = false; }
+  else if (type === 'cultivo') { buildCropPlot(g, { mat, mesh, boxG, woodMat: W, hd: HD }); }
   else if (type === 'comedero') { mesh(boxG(1.6, .35, .7), W, 0, .3, 0, g); mesh(boxG(1.4, .1, .5), mat('#b9a03a'), 0, .5, 0, g); }
   else if (type === 'puesto') { mesh(boxG(2, .15, 1.2), W, 0, 1, 0, g); for (const x of [-.9, .9]) mesh(boxG(.14, 2.3, .14), bark(), x, 1.15, -.5, g); for (let i = 0; i < 5; i++) mesh(boxG(.4, .08, 1.5), mat(i % 2 ? '#e8e0c8' : '#b03a2e'), -.8 + i * .4, 2.35, 0, g); }
   else if (type === 'cama') { mesh(boxG(1.2, .3, 2), W, 0, .15, 0, g); mesh(boxG(1.1, .2, 1.4), mat('#8a3b3b'), 0, .4, .25, g); mesh(boxG(.8, .2, .4), mat('#e8e0c8'), 0, .4, -.7, g); }
@@ -493,6 +502,9 @@ export function humanoid(color, look) {
 }
 export function setTool(h, item) {
   applyTool(h, item);
+}
+export function updateCropPlot(group, crop) {
+  _updateCropPlot(group, crop, { mat, hd: HD });
 }
 export function setEquipment(h, opts) {
   applyEquipment(h, opts);

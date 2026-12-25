@@ -324,8 +324,7 @@ function addStructure(s) {
   if (door) door.rotation.y = s.open ? -Math.PI / 2 : 0;
   const padlock = v.mesh.getObjectByName('padlock');
   if (padlock) padlock.visible = !!s.lock;
-  const plants = v.mesh.getObjectByName('plants');
-  if (plants) { plants.visible = !!s.crop; if (s.crop) plants.scale.y = .2 + .8 * s.crop.p; }
+  if (s.type === 'cultivo') M.updateCropPlot(v.mesh, s.crop);
 }
 
 function syncEntities(map, rows, make, update) {
