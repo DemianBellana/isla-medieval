@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { height } from '/shared/world.js';
 import { HD, mat, mesh, texture, boxG, cylG, coneG } from './models.js';
+import { buildCityAnimals } from './city-animals.js';
 
 export function buildCityProps(scene) {
   const root = new THREE.Group();
@@ -131,68 +132,15 @@ export function buildCityProps(scene) {
     }
   }
 
-  // ---- 6. ANIMALES DOMÉSTICOS AMBIENTALES (gallinas, perros y gatos paseando con vida) ----
-  const critters = [];
-  const addCritter = (kind, x, z, radius, speed, phase) => {
-    const g = new THREE.Group();
-    g.position.set(x, height(x, z), z);
-    root.add(g);
-    if (kind === 'chicken') {
-      const white = mat('#ede6d4'), comb = mat('#b82824'), beak = mat('#d99b26');
-      mesh(boxG(0.24, 0.22, 0.34), white, 0, 0.22, 0, g);
-      mesh(boxG(0.14, 0.15, 0.15), white, 0, 0.38, 0.16, g);
-      mesh(boxG(0.05, 0.06, 0.09), comb, 0, 0.47, 0.18, g);
-      mesh(coneG(0.035, 0.09, 4), beak, 0, 0.36, 0.27, g).rotation.x = Math.PI / 2;
-    } else if (kind === 'dog') {
-      const fur = mat('#8a5e3b'), dark = mat('#4e3420');
-      mesh(boxG(0.32, 0.32, 0.72), fur, 0, 0.44, 0, g);
-      mesh(boxG(0.24, 0.24, 0.28), fur, 0, 0.62, 0.38, g);
-      mesh(boxG(0.12, 0.1, 0.14), dark, 0, 0.56, 0.54, g);
-      for (const sx of [-0.1, 0.1]) for (const sz of [-0.24, 0.24]) mesh(boxG(0.08, 0.32, 0.08), dark, sx, 0.16, sz, g);
-      const tail = mesh(boxG(0.06, 0.26, 0.06), fur, 0, 0.58, -0.38, g);
-      tail.rotation.x = -0.5;
-      g.userData.tail = tail;
-    } else {
-      const fur = mat('#b8844c');
-      mesh(boxG(0.2, 0.2, 0.48), fur, 0, 0.26, 0, g);
-      mesh(boxG(0.17, 0.17, 0.18), fur, 0, 0.38, 0.26, g);
-      for (const sx of [-0.06, 0.06]) for (const sz of [-0.16, 0.16]) mesh(boxG(0.05, 0.18, 0.05), fur, sx, 0.09, sz, g);
-      const tail = mesh(boxG(0.04, 0.28, 0.04), fur, 0, 0.4, -0.25, g);
-      tail.rotation.x = -0.35;
-      g.userData.tail = tail;
-    }
-    critters.push({ g, kind, cx: x, cz: z, radius, speed, phase });
-  };
-  // 5 gallinas junto al sector agrícola y Clara
-  addCritter('chicken', -23.0, 17.5, 1.4, 0.75, 0.2);
-  addCritter('chicken', -21.5, 19.2, 1.2, 0.82, 1.8);
-  addCritter('chicken', -25.0, 18.0, 1.1, 0.68, 3.1);
-  addCritter('chicken', -18.0, 18.5, 1.3, 0.72, 4.4);
-  addCritter('chicken',  24.5, 16.8, 1.2, 0.70, 5.2);
-  // 2 perros de ciudad (plaza/carnicería) y 2 gatos (iglesia/carpintería)
-  addCritter('dog',  23.5, -10.5, 2.2, 0.55, 0.6);
-  addCritter('dog',   9.5,  11.0, 1.8, 0.48, 2.9);
-  addCritter('cat',   4.8, -32.2, 1.1, 0.42, 1.2);
-  addCritter('cat',  24.0,  22.5, 1.0, 0.38, 3.8);
+  // ---- 6. ANIMALES DOMÉSTICOS ORGÁNICOS (módulo dedicado con anatomía real y estados) ----
+  const animalsCtrl = buildCityAnimals(scene);
 
   return {
     group: root,
     update(t, dt, dayMix) {
       const night = Math.max(0, Math.min(1, 1 - dayMix * 1.35));
       lampGlow.emissiveIntensity = 0.14 + night * 1.55;
-      for (const c of critters) {
-        const ang = t * c.speed + c.phase;
-        const nx = c.cx + Math.cos(ang) * c.radius;
-        const nz = c.cz + Math.sin(ang * 0.8) * c.radius;
-        const dx = nx - c.g.position.x, dz = nz - c.g.position.z;
-        c.g.position.set(nx, height(nx, nz), nz);
-        if (Math.hypot(dx, dz) > 0.0005) c.g.rotation.y = Math.atan2(dx, dz);
-        if (c.kind === 'chicken') {
-          c.g.rotation.x = Math.max(0, Math.sin(t * 4.2 + c.phase)) * 0.25;
-        } else if (c.g.userData.tail) {
-          c.g.userData.tail.rotation.z = Math.sin(t * 7.5 + c.phase) * 0.35;
-        }
-      }
+      animalsCtrl?.update(t, dt);
     },
   };
 }
